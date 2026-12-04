@@ -1,48 +1,173 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Mail, ExternalLink, Copy, Check, Search, Filter, Shield, Star, 
-  Download, Lock, Unlock, Send, Users, Building2, Sparkles, 
-  RefreshCw, CheckCircle2, AlertCircle, ArrowUpRight, Flame,
-  ChevronLeft, ChevronRight, Eye, HelpCircle, Loader2, Clock
+import {
+  Mail, ExternalLink, Copy, Check, Search, Shield, Star,
+  Download, Lock, Unlock, Send, Users, Building2, Sparkles,
+  CheckCircle2, AlertCircle, Flame, ChevronLeft, ChevronRight,
+  Eye, Loader2, ShieldCheck, AlertTriangle
 } from 'lucide-react';
 
 const MASTER_PIN = '2026';
 const STORAGE_AUTH_KEY = 'nexus_war_room_auth_v1';
 const STORAGE_PROGRESS_KEY = 'nexus_war_room_progress_v1';
 const STORAGE_STARS_KEY = 'nexus_war_room_stars_v1';
-const DAILY_TARGET = 25;
+const STORAGE_ADDRESS_KEY = 'nexus_war_room_canspam_address_v1';
+const DAILY_TARGET = 20; // Safe cold-email deliverability cap: 15-20/day max
 
-// US Time Zones and optimal sending windows (in Palestine Local Time)
+// US Time Zones and optimal morning sending windows (in Palestine Local Time)
 const US_TIME_ZONES = {
   EST: {
     id: 'EST',
     name: 'Eastern (EST)',
     label: 'EST · 3:30 - 5:00 PM',
-    window: '3:30 PM – 5:00 PM (Palestine)',
-    states: ['NY', 'FL', 'DC', 'PA', 'GA', 'MA', 'VA', 'NC', 'OH', 'MI', 'NJ', 'MD', 'CT', 'SC', 'IN', 'KY']
+    window: '3:30 PM - 5:00 PM (Palestine)',
+    states: ['NY', 'FL', 'DC', 'PA', 'GA', 'MA', 'VA', 'NC', 'OH', 'MI', 'NJ', 'MD', 'CT', 'SC', 'IN', 'KY', 'DE']
   },
   CST: {
     id: 'CST',
     name: 'Central (CST)',
     label: 'CST · 4:30 - 6:00 PM',
-    window: '4:30 PM – 6:00 PM (Palestine)',
+    window: '4:30 PM - 6:00 PM (Palestine)',
     states: ['TX', 'IL', 'MN', 'MO', 'WI', 'TN', 'LA', 'AL', 'OK', 'IA', 'AR', 'MS', 'KS', 'NE']
   },
   MST: {
     id: 'MST',
     name: 'Mountain (MST)',
     label: 'MST · 5:30 - 7:00 PM',
-    window: '5:30 PM – 7:00 PM (Palestine)',
+    window: '5:30 PM - 7:00 PM (Palestine)',
     states: ['CO', 'AZ', 'UT', 'NM', 'MT', 'WY', 'ID']
   },
   PST: {
     id: 'PST',
     name: 'Pacific (PST)',
     label: 'PST · 6:30 - 8:00 PM',
-    window: '6:30 PM – 8:00 PM (Palestine)',
+    window: '6:30 PM - 8:00 PM (Palestine)',
     states: ['CA', 'WA', 'OR', 'NV']
   }
 };
+
+// BigLaw / AmLaw 200 & large-regional firm domains excluded from $199/$299 self-serve outreach
+const BIGLAW_DOMAINS = new Set([
+  'cravath.com', 'lw.com', 'sullcrom.com', 'orrick.com', 'gibsondunn.com', 'cooley.com',
+  'wilmerhale.com', 'klgates.com', 'cov.com', 'perkinscoie.com', 'nixonpeabody.com',
+  'troutman.com', 'lewisbrisbois.com', 'dentons.com', 'btlaw.com', 'swlaw.com', 'saul.com',
+  'huschblackwell.com', 'mofo.com', 'milbank.com', 'paulweiss.com', 'taftlaw.com', 'dinsmore.com',
+  'reinhartlaw.com', 'fisherphillips.com', 'foleyhoag.com', 'lockelord.com', 'fr.com', 'dykema.com',
+  'clarkhill.com', 'stoel.com', 'schwabe.com', 'fennemorelaw.com', 'mcneeslaw.com', 'bodmanlaw.com',
+  'coleschotz.com', 'bassberry.com', 'hugheshubbard.com', 'procopio.com', 'allenmatkins.com',
+  'davisgraham.com', 'parsonsbehle.com', 'mcdonaldhopkins.com', 'goulstonstorrs.com',
+  'rumberger.com', 'hallboothsmith.com', 'seyfarth.com', 'winston.com', 'akingump.com',
+  'dlapiper.com', 'gtlaw.com', 'morganlewis.com', 'sidley.com', 'skadden.com', 'whitecase.com',
+  'jonesday.com', 'reedsmith.com', 'mayerbrown.com', 'hklaw.com', 'mcguirewoods.com', 'alston.com',
+  'polsinelli.com', 'jacksonlewis.com', 'littler.com', 'ogletree.com', 'faegredrinker.com',
+  'ballardspahr.com', 'blankrome.com', 'duanemorris.com', 'foxrothschild.com', 'sheppardmullin.com',
+  'vorys.com', 'katten.com', 'loeb.com', 'mintz.com', 'pillsbury.com', 'wsgr.com', 'fenwick.com',
+  'haynesboone.com', 'quarles.com', 'crowell.com', 'jenner.com', 'bakerlaw.com', 'akerman.com',
+  'cozen.com', 'fbtlaw.com', 'grsm.com', 'wilsonelser.com', 'hinshawlaw.com', 'bclplaw.com',
+  'squirepb.com', 'kramerlevin.com', 'vedderprice.com', 'icemiller.com', 'dorsey.com', 'stinson.com',
+  'spencerfane.com', 'shb.com', 'bradley.com', 'mwe.com', 'manatt.com', 'afslaw.com', 'venable.com',
+  'kslaw.com', 'goodwinlaw.com', 'ropesgray.com', 'weil.com', 'debevoise.com', 'proskauer.com',
+  'arnoldporter.com', 'steptoe.com', 'velaw.com', 'wilentz.com', 'gentrylocke.com', 'clausen.com',
+  'heplerbroom.com', 'ccsb.com', 'boginmunns.com', 'rtlaw.com'
+]);
+
+const ROLE_EMAIL_REGEX = /^(info|contact|admin|office|support|hello|mail|inquiries|intake|help|reception|legal|law|team|sales|billing|marketing|pr|firm|frontdesk|counsel|attorney|attorneys|fpcontactus|skip)@/i;
+const TRANSACTIONAL_SPECIALTY_REGEX = /M&A|IP & Technology|Commercial Real Estate|Employment/i;
+const FOREIGN_URL_REGEX = /\/(de-de|fr-fr|es-es|zh-cn|ja-jp|en-gb|en-au)\//i;
+const TIER1_TITLE_REGEX = /Founding Partner|Managing Partner|Principal Attorney/i;
+const TIER2_TITLE_REGEX = /Practice Chair|Partner/i;
+
+const CREATOR_WAVE_META = {
+  wave1_partner: {
+    label: 'Wave 1 · Partner',
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    pitchSummary: 'Free lifetime key + co-branded Trap Audit + optional 40-50% Whop partner share'
+  },
+  wave2_editorial: {
+    label: 'Wave 2 · Editorial (No Affiliate)',
+    badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    pitchSummary: 'Editorial story pitch + free review key ONLY (zero affiliate/commission language)'
+  },
+  wave3_community: {
+    label: 'Wave 3 · Community',
+    badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+    pitchSummary: 'Live Contract Trap teardown / free member perk + review key'
+  },
+  skip_paid: {
+    label: 'Skip ($0 Sprint · Paid/Enterprise)',
+    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    pitchSummary: 'Paid sponsorship desk or enterprise association — skip during $0 sprint'
+  }
+};
+
+function isMessyScrapedName(person) {
+  if (!person || typeof person !== 'string') return true;
+  const trimmed = person.trim();
+  if (trimmed.length < 3 || trimmed.length > 35) return true;
+  if (/[|:—–]|\s{3,}/.test(trimmed)) return true;
+  if (/^(Attorneys|Latest News|New York|What Chambers|Indonesian|Managing Partner|Counsel|Unknown|Admin|Office|Staff|Team)/i.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+function doesNameMatchEmail(person, email) {
+  if (!person || !email) return false;
+  const local = email.toLowerCase().split('@')[0].replace(/[^a-z]/g, '');
+  if (!local) return false;
+  const clean = person
+    .replace(/,.*$/, '')
+    .replace(/\b(Jr|Sr|II|III|IV|Esq|Ph\.?D|LL\.?M|M\.?D)\.?/gi, '')
+    .trim();
+  const tokens = clean
+    .toLowerCase()
+    .split(/\s+/)
+    .map((t) => t.replace(/[^a-z]/g, ''))
+    .filter((t) => t.length >= 3);
+  if (!tokens.length) return false;
+  return tokens.some((tok) => local.includes(tok) || (tok.length >= 4 && local.includes(tok.slice(0, 4))));
+}
+
+function getLeadDomain(lead) {
+  const email = (lead.email || '').trim().toLowerCase();
+  const domainFromEmail = email.includes('@') ? email.split('@')[1] : '';
+  return (domainFromEmail || lead.domain || '').trim().toLowerCase();
+}
+
+function getCleanBoutiqueSlice(list, isFirmTab) {
+  const tier1ByDomain = new Map();
+  const tier2ByDomain = new Map();
+
+  for (const item of list) {
+    const email = (item.email || '').trim().toLowerCase();
+    const dom = getLeadDomain(item);
+    const person = isFirmTab ? (item.managingPartner || '') : (item.name || '');
+
+    if (!email || !dom) continue;
+    if (BIGLAW_DOMAINS.has(dom)) continue;
+    if (ROLE_EMAIL_REGEX.test(email)) continue;
+    if (FOREIGN_URL_REGEX.test(item.website || '')) continue;
+    if (!TRANSACTIONAL_SPECIALTY_REGEX.test(item.specialty || '')) continue;
+    if (isMessyScrapedName(person)) continue;
+    if (!doesNameMatchEmail(person, email)) continue;
+
+    const title = item.title || '';
+    if (TIER1_TITLE_REGEX.test(title)) {
+      if (!tier1ByDomain.has(dom)) {
+        tier1ByDomain.set(dom, { ...item, _cleanTier: 1 });
+      }
+    } else if (TIER2_TITLE_REGEX.test(title)) {
+      if (!tier2ByDomain.has(dom)) {
+        tier2ByDomain.set(dom, { ...item, _cleanTier: 2 });
+      }
+    }
+  }
+
+  for (const dom of tier1ByDomain.keys()) {
+    tier2ByDomain.delete(dom);
+  }
+
+  return [...tier1ByDomain.values(), ...tier2ByDomain.values()];
+}
 
 export default function WarRoom() {
   // Authentication State
@@ -58,21 +183,26 @@ export default function WarRoom() {
   const [selectedTimeZone, setSelectedTimeZone] = useState('ALL'); // 'ALL' | 'EST' | 'CST' | 'MST' | 'PST'
   const [selectedLocation, setSelectedLocation] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'CONTACTED' | 'STARRED'
-  
-  // Selected Outreach Strategy Angle (Hormozi / Behavioral Psychology)
-  const [selectedAngle, setSelectedAngle] = useState('15sec'); // '15sec' | 'aba' | 'roi' | 'followup'
-  
+  const [cleanBoutiqueOnly, setCleanBoutiqueOnly] = useState(true); // Default ON: 1 clean transactional decision-maker per non-BigLaw domain
+  const [creatorWaveFilter, setCreatorWaveFilter] = useState('ACTIVE'); // 'ACTIVE' | 'ALL' | 'wave1_partner' | 'wave2_editorial' | 'wave3_community' | 'skip_paid'
+
+  // Selected Outreach Framework (Zero-Link Plain-Text First)
+  const [selectedAngle, setSelectedAngle] = useState('wifioff'); // 'wifioff' | 'teardown' | 'followup_d3' | 'followup_d7' | 'followup_d14'
+
+  // CAN-SPAM Mailing Address (persisted locally)
+  const [mailingAddress, setMailingAddress] = useState('');
+
   // Detect currently active Palestine sending window
   const activePalestineWindow = useMemo(() => {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    if (mins >= 930 && mins < 1020) return 'EST'; // 15:30 - 17:00 (3:30 - 5:00 PM)
-    if (mins >= 990 && mins < 1080) return 'CST'; // 16:30 - 18:00 (4:30 - 6:00 PM)
-    if (mins >= 1050 && mins < 1140) return 'MST'; // 17:30 - 19:00 (5:30 - 7:00 PM)
-    if (mins >= 1110 && mins < 1200) return 'PST'; // 18:30 - 20:00 (6:30 - 8:00 PM)
+    if (mins >= 930 && mins < 1020) return 'EST'; // 15:30 - 17:00
+    if (mins >= 990 && mins < 1080) return 'CST'; // 16:30 - 18:00
+    if (mins >= 1050 && mins < 1140) return 'MST'; // 17:30 - 19:00
+    if (mins >= 1110 && mins < 1200) return 'PST'; // 18:30 - 20:00
     return null;
   }, []);
-  
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
@@ -80,8 +210,8 @@ export default function WarRoom() {
   // Contacted & Starred Local Storage Records
   const [contactedMap, setContactedMap] = useState({});
   const [starredSet, setStarredSet] = useState(new Set());
-  
-  // UI Toasts
+
+  // UI Toasts & Modal
   const [toastMessage, setToastMessage] = useState(null);
   const [previewModalLead, setPreviewModalLead] = useState(null);
 
@@ -91,10 +221,8 @@ export default function WarRoom() {
 
   // 1. Initial Load & URL Key Check
   useEffect(() => {
-    // Force LTR text direction for the War Room interface
     document.documentElement.dir = 'ltr';
 
-    // Check local storage for persistent session
     const savedAuth = localStorage.getItem(STORAGE_AUTH_KEY);
     const searchParams = new URLSearchParams(window.location.search);
     const urlKey = searchParams.get('key');
@@ -104,24 +232,25 @@ export default function WarRoom() {
       localStorage.setItem(STORAGE_AUTH_KEY, 'authorized');
     }
 
-    // Load Contacted Map
     try {
       const savedProgress = localStorage.getItem(STORAGE_PROGRESS_KEY);
-      if (savedProgress) {
-        setContactedMap(JSON.parse(savedProgress));
-      }
+      if (savedProgress) setContactedMap(JSON.parse(savedProgress));
     } catch (e) {
       console.error('Failed to parse progress', e);
     }
 
-    // Load Starred Set
     try {
       const savedStars = localStorage.getItem(STORAGE_STARS_KEY);
-      if (savedStars) {
-        setStarredSet(new Set(JSON.parse(savedStars)));
-      }
+      if (savedStars) setStarredSet(new Set(JSON.parse(savedStars)));
     } catch (e) {
       console.error('Failed to parse stars', e);
+    }
+
+    try {
+      const savedAddr = localStorage.getItem(STORAGE_ADDRESS_KEY);
+      if (savedAddr) setMailingAddress(savedAddr);
+    } catch (e) {
+      console.error('Failed to parse CAN-SPAM address', e);
     }
   }, []);
 
@@ -148,7 +277,6 @@ export default function WarRoom() {
     }
   }, [isAuthenticated, leadsData.attorneys.length]);
 
-  // Show Toast Helper
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -156,14 +284,22 @@ export default function WarRoom() {
     }, 4000);
   };
 
-  // Auth Submit
+  const handleAddressChange = (value) => {
+    setMailingAddress(value);
+    try {
+      localStorage.setItem(STORAGE_ADDRESS_KEY, value);
+    } catch (e) {
+      console.error('Failed to save CAN-SPAM address', e);
+    }
+  };
+
   const handlePinSubmit = (e) => {
     e.preventDefault();
     if (pinInput.trim() === MASTER_PIN || pinInput.trim().toLowerCase() === 'nexus') {
       setIsAuthenticated(true);
       localStorage.setItem(STORAGE_AUTH_KEY, 'authorized');
       setAuthError('');
-      showToast('🛡️ Clearance Granted. Welcome Chief.');
+      showToast('Clearance Granted. Clean Boutique Filter is ON by default.');
     } else {
       setAuthError('Access Denied: Invalid Security Clearance PIN.');
     }
@@ -175,7 +311,6 @@ export default function WarRoom() {
     setPinInput('');
   };
 
-  // Toggle Contacted
   const toggleContacted = (leadId, autoMark = true) => {
     setContactedMap((prev) => {
       const next = { ...prev };
@@ -192,7 +327,6 @@ export default function WarRoom() {
     });
   };
 
-  // Toggle Star
   const toggleStar = (leadId) => {
     setStarredSet((prev) => {
       const next = new Set(prev);
@@ -206,10 +340,50 @@ export default function WarRoom() {
     });
   };
 
-  // Helper to extract clean first name (handles middle initials, titles, suffixes)
+  // Precomputed Clean Boutique (1/domain) slices
+  const cleanAttorneysSlice = useMemo(
+    () => getCleanBoutiqueSlice(leadsData.attorneys, false),
+    [leadsData.attorneys]
+  );
+
+  const cleanFirmsSlice = useMemo(
+    () => getCleanBoutiqueSlice(leadsData.firms, true),
+    [leadsData.firms]
+  );
+
+  // Combined unique clean boutique firms across both tabs (for accurate executive HUD count)
+  const combinedCleanBoutiqueCount = useMemo(() => {
+    const combined = [
+      ...leadsData.attorneys.map((a) => ({ ...a, _isFirm: false })),
+      ...leadsData.firms.map((f) => ({ ...f, _isFirm: true }))
+    ];
+    const t1 = new Set();
+    const t2 = new Set();
+    for (const item of combined) {
+      const email = (item.email || '').trim().toLowerCase();
+      const dom = getLeadDomain(item);
+      const person = item._isFirm ? (item.managingPartner || '') : (item.name || '');
+      if (!email || !dom || BIGLAW_DOMAINS.has(dom) || ROLE_EMAIL_REGEX.test(email)) continue;
+      if (FOREIGN_URL_REGEX.test(item.website || '')) continue;
+      if (!TRANSACTIONAL_SPECIALTY_REGEX.test(item.specialty || '')) continue;
+      if (isMessyScrapedName(person) || !doesNameMatchEmail(person, email)) continue;
+      const title = item.title || '';
+      if (TIER1_TITLE_REGEX.test(title)) t1.add(dom);
+      else if (TIER2_TITLE_REGEX.test(title)) t2.add(dom);
+    }
+    for (const d of t1) t2.delete(d);
+    return t1.size + t2.size;
+  }, [leadsData.attorneys, leadsData.firms]);
+
+  const activeCreatorsCount = useMemo(
+    () => leadsData.creators.filter((c) => c.wave !== 'skip_paid').length,
+    [leadsData.creators]
+  );
+
+  // Helper to extract clean first name
   const extractCleanFirstName = (fullName) => {
     if (!fullName || typeof fullName !== 'string') return 'Counsel';
-    let clean = fullName.replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.|Hon\.|Attorney)\s+/i, '').trim();
+    const clean = fullName.replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.|Hon\.|Attorney)\s+/i, '').trim();
     const parts = clean.split(/[\s,]+/).filter(Boolean);
     if (!parts.length) return 'Counsel';
     let candidate = parts[0].replace(/[^a-zA-Z]/g, '');
@@ -220,14 +394,16 @@ export default function WarRoom() {
     return candidate.charAt(0).toUpperCase() + candidate.slice(1).toLowerCase();
   };
 
-  const buildCreatorSalutation = (name) => {
-    if (!name || typeof name !== 'string') return 'Dear Partner';
-    const trimmed = name.trim();
-    if (/(Team|Network)$/i.test(trimmed)) return `Dear ${trimmed}`;
-    return `Dear ${trimmed}`;
+  const formatSpecialtyShort = (specialty) => {
+    if (!specialty) return 'transactional';
+    if (/M&A/i.test(specialty)) return 'M&A and corporate';
+    if (/IP & Technology/i.test(specialty)) return 'IP and technology contracts';
+    if (/Real Estate/i.test(specialty)) return 'commercial real estate';
+    if (/Employment/i.test(specialty)) return 'employment agreements';
+    return 'transactional';
   };
 
-  // Generate Email Content with Strict Unicode LTR Markers & Nationwide B2B Legal Formatting
+  // Generate Strict Plain-Text Email Content (No invisible directional markers, zero links on Email 1)
   const generateEmailData = (lead, type, overrideAngle) => {
     const isCreator = type === 'creators';
     const isAttorney = type === 'attorneys';
@@ -236,299 +412,243 @@ export default function WarRoom() {
     const firmName = isCreator ? lead.firm : (isAttorney ? lead.firm : lead.name);
     const email = lead.email;
     const angle = overrideAngle || selectedAngle;
-
-    // Unicode Left-to-Right Mark (LRM) guarantees LTR alignment in any email client
-    const LRM = '\u200E';
+    const addressLine = mailingAddress.trim() || '[Your Physical/Business Mailing Address]';
 
     let subject = '';
     let body = '';
 
     if (isCreator) {
-      const greeting = buildCreatorSalutation(fullName);
-      if (angle === 'followup') {
-        subject = `${LRM}Following Up — Partnership Inquiry for ${firmName}`;
-        body = `${LRM}${greeting},
+      const wave = lead.wave || 'wave1_partner';
+      const isTeamInbox = /(Team|Network|Editorial)$/i.test((fullName || '').trim()) || fullName.includes('&');
+      const greeting = isTeamInbox ? `Hi ${fullName},` : `Hi ${firstName},`;
 
-${LRM}I hope this note finds you well. I am writing to respectfully follow up on my earlier message regarding Nexus ContractGuard™.
+      if (wave === 'wave2_editorial') {
+        // WAVE 2 EDITORIAL JOURNALISTS (Bob Ambrogi, Richard Tromans) — pure editorial pitch only
+        if (angle === 'followup_d3' || angle === 'followup_d7' || angle === 'followup_d14') {
+          subject = `Re: story/demo pitch: contract audit tool that runs with Wi-Fi turned off`;
+          body = `${greeting}
 
-${LRM}Out of respect for your editorial independence, I would be honored to provide a complimentary lifetime license for your private evaluation—with zero obligation whatsoever unless you feel it genuinely benefits your audience. Should you ever decide to feature it, we offer a 40%–50% partner revenue share ($80–$150 per lifetime license).
+Quick bump in case this got buried — happy to send a complimentary review key or a 45-second screen capture showing Chrome's Network tab at 0 bytes with Airplane Mode on while auditing a defective .docx.
 
-${LRM}Thank you sincerely for your time and for everything you contribute to the legal community.
+Zero strings attached, and thanks for your coverage of the space.
 
-${LRM}With sincere respect,
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard™
-${LRM}nexus-os.store`;
-      } else {
-        subject = `${LRM}Partnership Proposal for ${firmName} — Complimentary License & 40-50% Revenue Share`;
-        body = `${LRM}${greeting},
+Best,
+Mohammed Qaraman
+Founder, Nexus ContractGuard
+${addressLine}`;
+        } else {
+          subject = `story/demo pitch: contract audit tool that runs with Wi-Fi turned off`;
+          body = `${greeting}
 
-${LRM}I hope this message finds you well. Thank you for the consistently thoughtful education and practical insight you bring to the legal profession through ${firmName}. Because practitioners look to voices they trust before adopting any new legal tool, I wanted to share a partnership proposal with you respectfully.
+Given all the debate around ABA Model Rule 1.6 and cloud legal AI wrappers, I built the opposite: a deterministic, in-RAM contract audit studio for solo and boutique lawyers ($199 one-time, zero cloud, zero LLM API calls) that keeps working after you turn Wi-Fi physically off.
 
-${LRM}We built Nexus ContractGuard™ — a 100% browser-local, air-gapped contract audit and drafting suite engineered strictly for ABA Model Rule 1.6 confidentiality (all processing occurs in local RAM with zero cloud uploads):
-${LRM}• 15-Second Forensic Review: Detects broken cross-references, missing exhibits, financial mismatches, and liability-cap vs. indemnity traps locally
-${LRM}• 12 AmLaw 100 U.S. Precedent Templates: Editable Word (.docx) & PDF agreements with state-specific statutory riders (CA/TX/NY/FL)
-${LRM}• Transparent Lifetime Licensing: One-time $199 Solo / $299 5-Seat Firm license with zero recurring SaaS subscriptions
+It checks closing drafts locally for cross-clause traps like a $50k aggregate liability cap quietly overriding a $5M indemnity, UCC 3-114 word-vs-number discrepancies, and broken section cross-references.
 
-${LRM}Proposed Collaboration Terms:
-${LRM}1. Complimentary Review License: I would be pleased to send you a full lifetime key immediately so you can audit the tool yourself (including verifying in your browser Network Tab that zero bytes leave your machine). There is no pressure or obligation to cover it unless it earns your confidence.
-${LRM}2. Creator Revenue Share: If you choose to recommend or review it for ${firmName}'s audience, we provide a dedicated 40%–50% affiliate share ($80–$150 per lifetime license).
+Happy to send a complimentary review key (or a 45-second Wi-Fi-off Chrome DevTools screen capture) if you would like to stress-test it for ${firmName}. No strings attached.
 
-${LRM}You are also welcome to inspect the live sandbox without signing up at:
-${LRM}nexus-os.store/demo
-
-${LRM}May I send over a complimentary lifetime license key for your evaluation? Thank you very much for your time and consideration.
-
-${LRM}With sincere respect,
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard™
-${LRM}nexus-os.store`;
+Best,
+Mohammed Qaraman
+Founder, Nexus ContractGuard
+${addressLine}`;
+        }
+        return { name: fullName, firstName, firmName, email, subject, body, wave };
       }
-      return { name: fullName, firstName, firmName, email, subject, body };
+
+      if (wave === 'wave3_community') {
+        // WAVE 3 SMALL-FIRM COMMUNITIES & TEARDOWN CHANNELS
+        if (angle === 'followup_d3' || angle === 'followup_d7' || angle === 'followup_d14') {
+          subject = `Re: live offline contract-trap teardown for ${firmName}?`;
+          body = `${greeting}
+
+Quick follow-up — would a free 15-minute live "Wi-Fi-Off Contract Trap Teardown" or a complimentary review key for your team be useful for ${firmName}'s audience? Happy to send a 45-second clip first.
+
+Best,
+Mohammed Qaraman
+${addressLine}`;
+        } else {
+          subject = `live offline contract-trap teardown for ${firmName}?`;
+          body = `${greeting}
+
+I follow ${firmName}'s practical work for independent attorneys and built a 100% browser-local contract QA tool engineered to support ABA Model Rule 1.6 confidentiality (all parsing runs locally in RAM — you can turn Wi-Fi off before dropping a .docx).
+
+It catches deterministic closing defects in under a second (like a $50k liability cap gutting a $5M indemnity or UCC 3-114 word-vs-digit typos) for a one-time $199/$299 lifetime license instead of recurring SaaS fees.
+
+Would you be open to a complimentary review key for your team — or co-hosting a free "Contract Trap Teardown" resource for ${firmName} members? No obligation unless it earns your trust.
+
+Best,
+Mohammed Qaraman
+Founder, Nexus ContractGuard
+${addressLine}`;
+        }
+        return { name: fullName, firstName, firmName, email, subject, body, wave };
+      }
+
+      if (wave === 'skip_paid') {
+        // PAID SPONSORSHIP / ENTERPRISE DESK (kept neutral in case user overrides)
+        subject = `zero-cloud contract QA tool for solo/boutique counsel`;
+        body = `${greeting}
+
+Note: This contact is flagged as Skip in the $0 sprint (paid sponsorship or enterprise desk).
+
+If reaching out later, request their editorial/directory submission guidelines rather than pitching an unpaid affiliate split.
+
+Best,
+Mohammed Qaraman
+${addressLine}`;
+        return { name: fullName, firstName, firmName, email, subject, body, wave };
+      }
+
+      // WAVE 1 PRIORITY SOLO/CONTRACT EDUCATORS & YOUTUBERS (Free key + co-branded Trap Audit + optional 40-50% Whop partner share)
+      if (angle === 'followup_d3' || angle === 'followup_d7' || angle === 'followup_d14') {
+        subject = `Re: free offline contract trap tool for ${firmName} readers?`;
+        body = `${greeting}
+
+Quick bump on this — happy to send over a 45-second screen recording showing it catch a $5M indemnity / $50k cap conflict with Wi-Fi turned off, plus a free lifetime key to test yourself. Worth a look?
+
+Best,
+Mohammed Qaraman
+${addressLine}`;
+      } else {
+        subject = `free offline contract trap tool for ${firmName} readers?`;
+        body = `${greeting}
+
+[Add 1 genuine sentence referencing a recent ${firmName} post, course, or episode on contracts or solo tech.]
+
+I built a 100% browser-local contract audit tool for solo and boutique attorneys — zero cloud uploads, works with Wi-Fi physically turned off, and catches deterministic traps like a $50k liability cap gutting a $5M indemnity or UCC 3-114 word-vs-number typos in under a second. One-time $199/$299 lifetime license (no SaaS subscription).
+
+Would you like a free lifetime key to tear it apart yourself (Chrome DevTools Network tab open, Wi-Fi off)? If it earns your trust, I would love to co-brand a free "Contract Trap Audit" for ${firmName} readers and set you up on a 40-50% lifetime Whop partner share ($80-$150/sale) — zero obligation if it is not a fit.
+
+Best,
+Mohammed Qaraman
+Founder, Nexus ContractGuard
+${addressLine}`;
+      }
+      return { name: fullName, firstName, firmName, email, subject, body, wave };
     }
 
-    if (isAttorney) {
-      // SOLO PRACTITIONER & TRANSACTIONAL PARTNER OUTREACH
-      if (angle === 'followup') {
-        // ANGLE 4: QUICK FOLLOW-UP / BUMP
-        subject = `${LRM}quick follow-up re: closing drafts`;
-        body = `${LRM}Hi ${firstName},
+    // ATTORNEY & BOUTIQUE FIRM OUTREACH (Strict Plain-Text, Zero Links on Email 1, No Fake Managing Partner Greeting)
+    const specialtyLabel = formatSpecialtyShort(lead.specialty);
+    const isVerifiedManagingOrFounding = /Managing Partner|Founding Partner|Principal Attorney/i.test(lead.title || '');
+    const firmLeadLine = isVerifiedManagingOrFounding
+      ? `Saw your ${specialtyLabel} practice at ${firmName}.`
+      : `Saw your ${specialtyLabel} work at ${firmName}.`;
 
-${LRM}Quick follow-up on this — would you be open to a 30-second look at how it flags liability shifts before your next closing, or are you all set with your current review process?
+    if (angle === 'followup_d3') {
+      subject = `Re: offline contract check (no cloud)`;
+      body = `Hi ${firstName},
 
-${LRM}Best,
-${LRM}Mohammed`;
-      } else if (angle === 'aba') {
-        // ANGLE 2: ABA MODEL RULE 1.6 & ETHICS ADVISORY SHIELD
-        subject = `${LRM}state bar cloud AI warning & ${firmName}`;
-        body = `${LRM}Hi ${firstName},
+Quick bump on this — happy to send over the 45-second Wi-Fi-off clip if you want to see how it catches cap-vs-indemnity conflicts locally. No pitch.
 
-${LRM}With state bar ethics committees nationwide issuing formal warnings regarding client data leaks into public cloud AI, transactional counsel face an exhausting dilemma:
+Best,
+Mohammed Qaraman
+${addressLine}`;
+    } else if (angle === 'followup_d7') {
+      subject = `Re: offline contract check (no cloud)`;
+      body = `Hi ${firstName},
 
-${LRM}Either spend late nights manually cross-referencing multi-version indemnification clauses and defined terms, or risk privileged client exposure on third-party cloud servers.
+Last note before I get out of your inbox. Most solo and boutique counsel I speak with assume "local" still phones home to an API; the 45-second clip shows Chrome's Network tab at 0 bytes with Airplane Mode on while auditing a .docx. Want me to send it?
 
-${LRM}We engineered ContractGuard to eliminate this ABA Model Rule 1.6 conflict entirely: an air-gapped forensic audit engine that runs 100% locally in your browser RAM with zero network transmission. No client data ever touches an external server, remote API, or LLM.
+Best,
+Mohammed Qaraman
+${addressLine}`;
+    } else if (angle === 'followup_d14') {
+      subject = `Re: offline contract check (no cloud)`;
+      body = `Hi ${firstName},
 
-${LRM}It audits 40-page agreements in 15 seconds across 4 forensic engines, catches numerical mismatches and broken cross-references, and exports court-ready Word (.docx) amendment riders and signed Pre-Signing Diligence Certificates (.pdf).
+Assuming your current contract review workflow has this covered, so I will close the loop here. Reach out anytime if you ever want a zero-cloud second set of eyes on closing drafts.
 
-${LRM}Instead of recurring $1,800/year subscriptions, we offer a single lifetime perpetual license ($199) with all upcoming feature releases included forever.
+Best,
+Mohammed Qaraman
+${addressLine}`;
+    } else if (angle === 'teardown') {
+      // FRAMEWORK B: FREE ANONYMIZED CLOSING-DRAFT TEARDOWN (Zero Links on Email 1)
+      subject = `${firmName} — quick contract QA idea`;
+      body = `Hi ${firstName},
 
-${LRM}Test a sample agreement in our zero-network sandbox (no signup or card needed):
-${LRM}nexus-os.store/demo
+${firmLeadLine}
 
-${LRM}Would you be opposed to a 60-second test to see how it flags cross-clause shifts before your next closing?
+I am testing a local, zero-cloud contract QA checker engineered to support ABA Model Rule 1.6 confidentiality. It flags deterministic closing defects in under a second — like a $50k aggregate cap quietly overriding a $5M indemnity, UCC 3-114 word-vs-number typos, and missing exhibits — without uploading files to any server or LLM.
 
-${LRM}Best regards,
+If you have an old redacted/anonymized agreement, I would be glad to send you a 1-page sample defect checklist or a no-signup test link you can run offline yourself. Worth a quick look?
 
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard™
-${LRM}nexus-os.store
-${LRM}ABA Model Rule 1.6 Compliant | 100% Local In-RAM`;
-      } else if (angle === 'roi') {
-        // ANGLE 3: ANTI-SAAS $199 PERPETUAL LIFETIME ROI
-        subject = `${LRM}eliminating $1,800/yr contract software fees for ${firmName}`;
-        body = `${LRM}Hi ${firstName},
-
-${LRM}Most legal tech vendors charge transactional solo attorneys $150 to $200 every single month ($1,800+/year)—only to route your confidential client drafts through third-party cloud servers with annual price hikes.
-
-${LRM}We built ContractGuard with an anti-SaaS philosophy: a one-time perpetual lifetime license ($199) that runs 100% locally in your workstation RAM with zero cloud telemetry.
-
-${LRM}What you get:
-${LRM}• 15-Second Forensic Diligence: Audits 40-page agreements for broken cross-references, missing exhibits, and numerical discrepancies.
-${LRM}• Court-Ready Deliverables: Instant 1-click Microsoft Word (.docx) amendment rider export + signed Pre-Signing Diligence Certificate (.pdf) for client closing binders.
-${LRM}• Continuous Evolution Included: All future statutory rules, engine upgrades, and feature releases are included forever with zero monthly renewals.
-${LRM}• 100% Air-Gapped Security: Fully compliant with ABA Model Rule 1.6 confidentiality standards nationwide.
-
-${LRM}Take the 15-second test drive right now (zero friction, no account, no credit card):
-${LRM}nexus-os.store/demo
-
-${LRM}Worth a quick test to see if it can replace your recurring contract review tools?
-
-${LRM}Best regards,
-
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard™
-${LRM}nexus-os.store
-${LRM}ABA Model Rule 1.6 Compliant | 100% Local In-RAM`;
-      } else {
-        // ANGLE 1 (DEFAULT / RECOMMENDED): THE 15-SECOND CLOSING AUDIT & HIDDEN LIABILITY SHIFTS
-        subject = `${LRM}quick question re: hidden liability shifts in closing drafts`;
-        body = `${LRM}Hi ${firstName},
-
-${LRM}When an opposing counsel subtly slips a unilateral indemnity expansion or an uncarved consequential damages waiver into a 45-page closing revision at 11 PM, traditional redlines often bury it.
-
-${LRM}We built ContractGuard to catch what human eyes miss under closing fatigue: an air-gapped forensic engine that flags cross-clause liability shifts, broken citations, and exhibit mismatches in 15 seconds.
-
-${LRM}100% Local in your workstation RAM — zero cloud telemetry, strictly compliant with ABA Model Rule 1.6 confidentiality. No client data ever touches an external server or LLM.
-
-${LRM}Instead of recurring $1,800/yr enterprise subscriptions, we offer a single lifetime perpetual license ($199).
-
-${LRM}Test a sample agreement in our zero-network sandbox (no signup or card needed):
-${LRM}nexus-os.store/demo
-
-${LRM}Would you be opposed to a 30-second run before your next closing?
-
-${LRM}Best regards,
-
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard™
-${LRM}nexus-os.store
-${LRM}ABA Model Rule 1.6 Compliant | 100% Local In-RAM`;
-      }
+Best,
+Mohammed Qaraman
+${addressLine}
+(Not relevant? Reply "pass" anytime and I will not follow up.)`;
     } else {
-      // LAW FIRM & MANAGING PARTNER OUTREACH
-      if (angle === 'followup') {
-        // ANGLE 4: QUICK FOLLOW-UP / BUMP
-        subject = `${LRM}quick follow-up re: ${firmName} closing drafts`;
-        body = `${LRM}Hi ${firstName},
+      // FRAMEWORK A (DEFAULT / RECOMMENDED): THE 45-SECOND WI-FI-OFF TEST (Zero Links on Email 1)
+      subject = `offline contract check (no cloud)`;
+      body = `Hi ${firstName},
 
-${LRM}Quick follow-up on this — would you be open to a 30-second look at how it flags liability shifts before your next closing, or are you all set with your current review process?
+Quick question — with state bars scrutinizing cloud AI under Rule 1.6, how are you handling last-minute sanity checks on closing drafts (mismatched dollar figures, liability caps that quietly override indemnities, broken section refs)?
 
-${LRM}Best,
-${LRM}Mohammed`;
-      } else if (angle === 'aba') {
-        // ANGLE 2: FIRM-WIDE ABA 1.6 PRIVILEGE & SUBPOENA SHIELD
-        subject = `${LRM}firm-wide ABA Model Rule 1.6 compliance & review efficiency at ${firmName}`;
-        body = `${LRM}Hi ${firstName},
+I built a small deterministic tool that runs 100% inside browser RAM — you can literally flip Wi-Fi OFF before dropping a .docx and watch 0 bytes leave your machine.
 
-${LRM}As managing partner of ${firmName}, ensuring that associates review complex commercial agreements under strict ABA Model Rule 1.6 confidentiality has become a critical liability priority.
+Mind if I send a 45-second screen recording of it catching a $5M indemnity / $50k cap conflict offline?
 
-${LRM}With state bar advisories nationwide warning firms about third-party subpoena risks and cloud LLM data retention, associates who quietly paste client drafts into web tools create severe malpractice and privilege waiver exposure.
-
-${LRM}We engineered ContractGuard specifically for boutique transactional practices: an on-premise, zero-network forensic audit engine. It empowers your transactional team to catch broken citations, missing exhibits, and hidden liability shifts in 15 seconds—running 100% locally in workstation RAM with zero external server connection.
-
-${LRM}Unlike legacy enterprise platforms that charge $1,800/year per seat, we provide a 5-Attorney Law Firm Suite for a single one-time payment of $299, with all upcoming engine updates and statutory codex upgrades included forever.
-
-${LRM}Every audit generates an AmLaw 100 Pre-Signing Diligence Certificate (.pdf) and an editable Word (.docx) amendment rider for partner sign-off.
-
-${LRM}Your team can test our live offline sandbox with any redacted agreement (no signup or card required):
-${LRM}nexus-os.store/demo
-
-${LRM}Would you be open to seeing how our air-gapped forensic radar protects ${firmName}'s client privilege while accelerating review speed?
-
-${LRM}Best regards,
-
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard Enterprise™
-${LRM}nexus-os.store
-${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
-      } else if (angle === 'roi') {
-        // ANGLE 3: ELIMINATING RECURRING TRANSACTIONAL SEAT FEES
-        subject = `${LRM}eliminating recurring transactional software seat costs at ${firmName}`;
-        body = `${LRM}Hi ${firstName},
-
-${LRM}Between Lexis, Thomson Reuters, and emerging cloud AI vendors charging $1,500–$2,500 per attorney annually, boutique firm transactional software budgets have gotten out of hand.
-
-${LRM}ContractGuard provides an enterprise-grade alternative: a 5-Attorney Law Firm Suite for a single one-time payment of $299. No subscriptions, no per-seat annual renewals, and continuous engine evolution with all future feature releases included forever.
-
-${LRM}How it protects ${firmName}:
-${LRM}1. 100% Air-Gapped: Runs in local workstation RAM. Zero network transmission means absolute compliance with ABA Model Rule 1.6 and zero cloud discovery subpoena risk.
-${LRM}2. 15-Second Forensic QC: Audits complex agreements for broken cross-references, undefined capitalized terms, and hidden cross-clause liability shifts before partner sign-off.
-${LRM}3. Partner-Ready Deliverables: Instant 1-click Microsoft Word (.docx) amendment rider export + signed Pre-Signing Diligence Certificates (.pdf) for client closing binders.
-
-${LRM}Your transactional team can run a live 15-second test drive right now (zero signup, zero card):
-${LRM}nexus-os.store/demo
-
-${LRM}Open to seeing how ${firmName} can eliminate recurring contract review fees while upgrading turnaround speed?
-
-${LRM}Best regards,
-
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard Enterprise™
-${LRM}nexus-os.store
-${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
-      } else {
-        // ANGLE 1 (DEFAULT / RECOMMENDED): SUBPOENA-PROOF AGREEMENT AUDITS & ASSOCIATE REDLINE RISKS
-        subject = `${LRM}subpoena-proof agreement audits & associate redline risks at ${firmName}`;
-        body = `${LRM}Hi ${firstName},
-
-${LRM}State bar ethics panels nationwide are actively scrutinizing client confidentiality leaks caused by associates pasting sensitive draft agreements into cloud-hosted tools.
-
-${LRM}At the same time, manual review of complex commercial indemnities and cross-default clauses remains one of the largest unbilled cost centers for transactional teams.
-
-${LRM}We engineered ContractGuard Enterprise as an on-premise, air-gapped audit engine for boutique practices:
-${LRM}• 15-Second Forensic Diligence: Scans 50-page agreements for hidden cross-clause liability transfers and missing schedules.
-${LRM}• Absolute Privilege Shield: Executes 100% in browser RAM. Zero network traffic, zero third-party subpoena risk.
-${LRM}• Court-Ready Deliverables: 1-click Word (.docx) amendment riders + partner diligence certificates.
-
-${LRM}We replace $2,000/yr per-seat subscriptions with a 5-Attorney Firm Suite for a one-time $299 lifetime license.
-
-${LRM}Run a test audit in our instant sandbox (no registration):
-${LRM}nexus-os.store/demo
-
-${LRM}Open to a 1-minute test to see how it shields ${firmName}'s deal velocity?
-
-${LRM}Best regards,
-
-${LRM}Mohammed Qaraman
-${LRM}Founder, Nexus ContractGuard Enterprise™
-${LRM}nexus-os.store
-${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
-      }
+Best,
+Mohammed Qaraman
+${addressLine}
+(Not relevant? Just reply "pass" and I will not follow up.)`;
     }
 
     return { name: fullName, firstName, firmName, email, subject, body };
   };
 
-  // 1-Click Gmail Action (Forced English LTR mode)
+  // 1-Click Gmail Action (Plain text compose, no Unicode LRM markers)
   const handleOpenGmail = (lead, type, overrideAngle) => {
     const activeAngle = overrideAngle || selectedAngle;
     const { name, email, subject, body } = generateEmailData(lead, type, activeAngle);
-    // hl=en forces English interface & default LTR text flow in Gmail
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&tf=1&hl=en&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    
-    // Open Gmail Tab
     window.open(gmailUrl, '_blank');
-    
-    // Auto-mark as Contacted
     toggleContacted(lead.id, true);
-    showToast(`⚡ Opened Gmail for ${name} (${activeAngle.toUpperCase()} angle) & marked Contacted!`);
+    showToast(`Opened plain-text Gmail draft for ${name} & marked Contacted.`);
   };
 
-  // Default Mailto Fallback
   const handleOpenMailto = (lead, type, overrideAngle) => {
     const activeAngle = overrideAngle || selectedAngle;
     const { name, email, subject, body } = generateEmailData(lead, type, activeAngle);
     const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.location.href = mailtoUrl;
     toggleContacted(lead.id, true);
-    showToast(`📬 Opened mail client for ${name}`);
+    showToast(`Opened mail client for ${name}.`);
   };
 
-  // Copy Template
   const handleCopyTemplate = (lead, type, overrideAngle) => {
     const activeAngle = overrideAngle || selectedAngle;
-    const { body } = generateEmailData(lead, type, activeAngle);
-    navigator.clipboard.writeText(body);
-    showToast(`📋 Copied ${activeAngle.toUpperCase()} template for ${lead.name || lead.managingPartner}`);
+    const { subject, body } = generateEmailData(lead, type, activeAngle);
+    navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
+    showToast(`Copied plain-text subject + body for ${lead.name || lead.managingPartner}.`);
   };
+
+  // Base Dataset for Active Tab (respects Clean Boutique Filter)
+  const activeDataset = useMemo(() => {
+    if (activeTab === 'creators') {
+      if (creatorWaveFilter === 'ALL') return leadsData.creators;
+      if (creatorWaveFilter === 'ACTIVE') return leadsData.creators.filter((c) => c.wave !== 'skip_paid');
+      return leadsData.creators.filter((c) => c.wave === creatorWaveFilter);
+    }
+    if (activeTab === 'attorneys') {
+      return cleanBoutiqueOnly ? cleanAttorneysSlice : leadsData.attorneys;
+    }
+    return cleanBoutiqueOnly ? cleanFirmsSlice : leadsData.firms;
+  }, [activeTab, cleanBoutiqueOnly, cleanAttorneysSlice, cleanFirmsSlice, leadsData, creatorWaveFilter]);
 
   // Locations Extract (Adaptive to selected Time Zone)
   const locationsList = useMemo(() => {
-    const data = activeTab === 'attorneys'
-      ? leadsData.attorneys
-      : activeTab === 'creators'
-        ? leadsData.creators
-        : leadsData.firms;
-    let states = Array.from(new Set(data.map(d => d.state || 'Other'))).sort();
+    let states = Array.from(new Set(activeDataset.map((d) => d.state || 'Other'))).sort();
     if (selectedTimeZone !== 'ALL' && US_TIME_ZONES[selectedTimeZone]) {
       const allowed = new Set(US_TIME_ZONES[selectedTimeZone].states);
-      states = states.filter(s => allowed.has(s));
+      states = states.filter((s) => allowed.has(s));
     }
     return ['ALL', ...states];
-  }, [activeTab, leadsData, selectedTimeZone]);
+  }, [activeDataset, selectedTimeZone]);
 
   // Filtered Leads
   const filteredLeads = useMemo(() => {
-    const dataset = activeTab === 'attorneys'
-      ? leadsData.attorneys
-      : activeTab === 'creators'
-        ? leadsData.creators
-        : leadsData.firms;
     const q = searchQuery.toLowerCase().trim();
 
-    return dataset.filter(item => {
-      // Search Match
+    return activeDataset.filter((item) => {
       const matchesSearch = !q || (
         (item.name && item.name.toLowerCase().includes(q)) ||
         (item.firm && item.firm.toLowerCase().includes(q)) ||
@@ -536,18 +656,16 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
         (item.managingPartner && item.managingPartner.toLowerCase().includes(q)) ||
         (item.email && item.email.toLowerCase().includes(q)) ||
         (item.city && item.city.toLowerCase().includes(q)) ||
-        (item.specialty && item.specialty.toLowerCase().includes(q))
+        (item.specialty && item.specialty.toLowerCase().includes(q)) ||
+        (item.title && item.title.toLowerCase().includes(q))
       );
 
-      // Time Zone Match (Optimal Sending Window in Palestine Time)
       const matchesTimeZone = selectedTimeZone === 'ALL' || (
         Boolean(US_TIME_ZONES[selectedTimeZone]?.states.includes(item.state))
       );
 
-      // Location Match
       const matchesLoc = selectedLocation === 'ALL' || item.state === selectedLocation;
 
-      // Status Match
       const isContacted = Boolean(contactedMap[item.id]);
       const isStarred = starredSet.has(item.id);
 
@@ -558,7 +676,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
 
       return matchesSearch && matchesTimeZone && matchesLoc && matchesStatus;
     });
-  }, [activeTab, searchQuery, selectedTimeZone, selectedLocation, statusFilter, contactedMap, starredSet, leadsData]);
+  }, [activeDataset, searchQuery, selectedTimeZone, selectedLocation, statusFilter, contactedMap, starredSet]);
 
   // Pagination Slice
   const totalPages = Math.ceil(filteredLeads.length / pageSize) || 1;
@@ -567,25 +685,20 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
     return filteredLeads.slice(start, start + pageSize);
   }, [filteredLeads, currentPage, pageSize]);
 
-  // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedTimeZone, selectedLocation, statusFilter, activeTab]);
+  }, [searchQuery, selectedTimeZone, selectedLocation, statusFilter, activeTab, cleanBoutiqueOnly, creatorWaveFilter]);
 
-  // Export CSV
+  // Export CSV (Exports currently active filtered/clean slice)
   const handleExportCSV = () => {
-    const dataset = activeTab === 'attorneys'
-      ? leadsData.attorneys
-      : activeTab === 'creators'
-        ? leadsData.creators
-        : leadsData.firms;
+    const dataset = filteredLeads;
     const headers = activeTab === 'attorneys'
       ? ['ID', 'Name', 'Title', 'Firm', 'Email', 'City', 'State', 'Specialty', 'Status', 'ContactedAt', 'Website']
       : activeTab === 'creators'
-        ? ['ID', 'Creator Name', 'Role', 'Channel / Outlet', 'Platform', 'Email', 'City', 'State', 'Focus', 'Status', 'ContactedAt', 'Website']
-        : ['ID', 'Firm Name', 'Managing Partner', 'Email', 'City', 'State', 'Specialty', 'Status', 'ContactedAt', 'Website'];
+        ? ['ID', 'Creator Name', 'Role', 'Channel / Outlet', 'Wave', 'Platform', 'Email', 'City', 'State', 'Focus', 'Status', 'ContactedAt', 'Website']
+        : ['ID', 'Firm Name', 'Contact Name', 'Title', 'Email', 'City', 'State', 'Specialty', 'Status', 'ContactedAt', 'Website'];
 
-    const rows = dataset.map(item => {
+    const rows = dataset.map((item) => {
       const isContacted = contactedMap[item.id];
       const status = isContacted ? 'Contacted' : 'Pending';
       const contactedAt = isContacted ? isContacted.contactedAt : '';
@@ -610,6 +723,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
           `"${item.name || ''}"`,
           `"${item.title || ''}"`,
           `"${item.firm || ''}"`,
+          item.wave || '',
           `"${item.platform || ''}"`,
           item.email,
           `"${item.city || ''}"`,
@@ -624,6 +738,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
           item.id,
           `"${item.name || ''}"`,
           `"${item.managingPartner || ''}"`,
+          `"${item.title || ''}"`,
           item.email,
           `"${item.city || ''}"`,
           item.state,
@@ -639,16 +754,23 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `nexus_outreach_${activeTab}_progress.csv`);
+    link.setAttribute('download', `nexus_outreach_${activeTab}_${cleanBoutiqueOnly ? 'clean_1perdomain' : 'raw'}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('📊 Exported CSV with your current progress!');
+    showToast(`Exported ${dataset.length} contacts to CSV.`);
   };
 
-  // Stats
+  // Real Dynamic Stats derived from live loaded datasets
+  const totalDirectoryCount = leadsData.attorneys.length + leadsData.firms.length + leadsData.creators.length;
+  const cleanSprintDenominator = combinedCleanBoutiqueCount + activeCreatorsCount;
+  const progressDenominator = cleanBoutiqueOnly && cleanSprintDenominator > 0
+    ? cleanSprintDenominator
+    : (totalDirectoryCount || 1);
   const totalContactsCount = Object.keys(contactedMap).length;
-  const todayCount = Object.values(contactedMap).filter(c => {
+  const progressPercent = Math.min(100, (totalContactsCount / progressDenominator) * 100);
+  const remainingCount = Math.max(0, progressDenominator - totalContactsCount);
+  const todayCount = Object.values(contactedMap).filter((c) => {
     const d = new Date(c.contactedAt);
     const now = new Date();
     return d.toDateString() === now.toDateString();
@@ -660,7 +782,6 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
   if (!isAuthenticated) {
     return (
       <div dir="ltr" className="min-h-screen bg-[#030712] text-white flex items-center justify-center p-6 relative overflow-hidden font-sans">
-        {/* Subtle Background Glows */}
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-[120px] pointer-events-none" />
         <div className="absolute bottom-10 right-10 w-80 h-80 bg-cyan-500/10 rounded-full blur-[100px] pointer-events-none" />
 
@@ -677,7 +798,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
             Nexus Executive War Room
           </h1>
           <p className="text-sm text-slate-400 mb-8 leading-relaxed">
-            Direct High-Velocity Outreach Terminal for ContractGuard Enterprise. Enter clearance PIN to proceed.
+            Deliverability-Safe Outreach Terminal for Nexus ContractGuard. Enter clearance PIN to proceed.
           </p>
 
           <form onSubmit={handlePinSubmit} className="space-y-4">
@@ -725,8 +846,8 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
         <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4 animate-pulse">
           <Loader2 className="w-8 h-8 animate-spin" />
         </div>
-        <h2 className="text-xl font-bold tracking-tight text-white mb-2">Decrypting War Room Intelligence</h2>
-        <p className="text-sm text-slate-400 font-mono">Loading 20,012 Law Firm Contacts into Local Memory...</p>
+        <h2 className="text-xl font-bold tracking-tight text-white mb-2">Loading War Room Directory</h2>
+        <p className="text-sm text-slate-400 font-mono">Loading verified U.S. Attorney, Law Firm &amp; Creator records into Local Memory...</p>
       </div>
     );
   }
@@ -736,7 +857,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
   // ----------------------------------------------------
   return (
     <div dir="ltr" className="min-h-screen bg-[#030712] text-slate-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
-      
+
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#0c1322] border border-emerald-500/40 text-emerald-300 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 backdrop-blur-xl animate-in fade-in slide-in-from-bottom-4 duration-200">
@@ -748,8 +869,8 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
       {/* Top Mission Control Bar */}
       <header className="border-b border-white/10 bg-[#060a14]/80 backdrop-blur-xl sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          
-          {/* Brand & Badge */}
+
+          {/* Brand & Real Counts */}
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-emerald-500/20">
               <Shield className="w-5 h-5" />
@@ -760,23 +881,29 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                   Nexus Outreach War Room
                 </h1>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                  Private Directive
+                  Deliverability-Safe Mode
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                {leadsData.attorneys.length.toLocaleString()} Attorneys · {leadsData.firms.length.toLocaleString()} Firms · {leadsData.creators.length} US Legal Creators
+                {totalDirectoryCount.toLocaleString()} Total ({leadsData.attorneys.length.toLocaleString()} Attorneys · {leadsData.firms.length.toLocaleString()} Firms · {leadsData.creators.length} Creators) · {combinedCleanBoutiqueCount} Clean Boutique Firms (1/Domain)
               </p>
             </div>
           </div>
 
           {/* Quick HUD Metrics */}
           <div className="flex items-center gap-2 sm:gap-4 text-xs font-mono">
-            {/* Daily Streak / Progress */}
-            <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-3 py-1.5 flex items-center gap-2.5">
-              <Flame className="w-4 h-4 text-amber-400 animate-pulse" />
+            {/* Daily Cap */}
+            <div className={`border rounded-xl px-3 py-1.5 flex items-center gap-2.5 ${
+              todayCount >= DAILY_TARGET
+                ? 'bg-amber-950/50 border-amber-500/50'
+                : 'bg-emerald-950/40 border-emerald-500/30'
+            }`}>
+              <Flame className="w-4 h-4 text-amber-400" />
               <div>
-                <span className="text-slate-400 text-[10px] block">TODAY'S TARGET</span>
-                <span className="font-bold text-emerald-300">{todayCount} / {DAILY_TARGET}</span>
+                <span className="text-slate-400 text-[10px] block">SAFE DAILY CAP</span>
+                <span className={`font-bold ${todayCount >= DAILY_TARGET ? 'text-amber-300' : 'text-emerald-300'}`}>
+                  {todayCount} / {DAILY_TARGET}
+                </span>
               </div>
             </div>
 
@@ -784,8 +911,12 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
             <div className="bg-[#0b1324] border border-white/10 rounded-xl px-3 py-1.5 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               <div>
-                <span className="text-slate-400 text-[10px] block">TOTAL CONTACTED</span>
-                <span className="font-bold text-white">{totalContactsCount} / 1,500</span>
+                <span className="text-slate-400 text-[10px] block">
+                  {cleanBoutiqueOnly ? 'CLEAN SPRINT TARGET' : 'TOTAL DIRECTORY'}
+                </span>
+                <span className="font-bold text-white">
+                  {totalContactsCount.toLocaleString()} / {progressDenominator.toLocaleString()}
+                </span>
               </div>
             </div>
 
@@ -793,18 +924,16 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
             <button
               onClick={handleExportCSV}
               className="bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-slate-200 px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Download CSV with updated contact history"
+              title="Download CSV of currently filtered contacts"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Export CSV</span>
             </button>
 
-
-
             {/* Logout */}
             <button
               onClick={handleLogout}
-              className="p-2 text-slate-400 hover:text-rose-400 transition-colors"
+              className="p-2 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
               title="Lock Session"
             >
               <Lock className="w-4 h-4" />
@@ -816,137 +945,181 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
 
-        {/* Hero Announcement & Direct Gmail Tip */}
+        {/* Deliverability & Reply-First Playbook Banner */}
         <div className="bg-gradient-to-r from-emerald-950/40 via-[#0a1220] to-cyan-950/30 border border-emerald-500/20 rounded-3xl p-6 relative overflow-hidden">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-            <div className="space-y-2 max-w-2xl">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+            <div className="space-y-2.5 max-w-2xl">
               <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
-                <Sparkles className="w-4 h-4" />
-                The 1-Click High Velocity Advantage
+                <ShieldCheck className="w-4 h-4" />
+                Zero-Link Reply-First Outbound Protocol
               </div>
               <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                Psychological Outreach & 1-Click Execution Activated
+                1 Contact Per Firm Domain · Plain Text · Zero Links on Email 1
               </h2>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Choose between 3 battle-tested psychological angles below: <strong className="text-emerald-300">🎯 Liability Traps</strong> (unilateral indemnity & fatigue), <strong className="text-cyan-300">🛡️ ABA 1.6 Ethics Shield</strong> (loss aversion & privilege), and <strong className="text-amber-300">💰 Anti-SaaS Lifetime ($199/$299)</strong>. All emails feature strict Unicode LTR protection, personalized firm tokens, and official corporate signatures.
+                Clean Boutique Filter strips 54 BigLaw domains, litigators, non-buying associates/counsel, generic role inboxes, non-U.S. URLs, and mismatched scraper rows — leaving <strong className="text-emerald-300">{combinedCleanBoutiqueCount} clean transactional decision-makers (1 per firm)</strong> plus <strong className="text-amber-300">{activeCreatorsCount} active legal creators/journalists</strong>. Cap daily sends at 15-20/day and send links only after a reply.
               </p>
+
+              {/* CAN-SPAM Physical Mailing Address Input */}
+              <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                <label htmlFor="canspam-address" className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
+                  CAN-SPAM Footer Address:
+                </label>
+                <input
+                  id="canspam-address"
+                  type="text"
+                  value={mailingAddress}
+                  onChange={(e) => handleAddressChange(e.target.value)}
+                  placeholder="Enter your business/PO mailing address (auto-inserted into templates)"
+                  className="flex-1 bg-[#030712]/80 border border-white/15 focus:border-emerald-400 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none"
+                />
+              </div>
             </div>
 
-            {/* Quick Progress Bar */}
-            <div className="bg-[#030712]/70 border border-white/10 rounded-2xl p-4 min-w-[240px] space-y-3">
+            {/* Quick Progress Bar (Real Denominator) */}
+            <div className="bg-[#030712]/70 border border-white/10 rounded-2xl p-4 min-w-[250px] space-y-3">
               <div className="flex justify-between items-center text-xs font-mono">
-                <span className="text-slate-400">Total Outreach</span>
+                <span className="text-slate-400">
+                  {cleanBoutiqueOnly ? 'Clean Sprint Progress' : 'Directory Progress'}
+                </span>
                 <span className="text-emerald-400 font-bold">
-                  {((totalContactsCount / 1500) * 100).toFixed(1)}%
+                  {progressPercent.toFixed(1)}%
                 </span>
               </div>
               <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div 
+                <div
                   className="bg-gradient-to-r from-emerald-500 to-teal-400 h-2 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, (totalContactsCount / 1500) * 100)}%` }}
+                  style={{ width: `${progressPercent}%` }}
                 />
               </div>
               <div className="flex justify-between text-[11px] text-slate-500 font-mono">
-                <span>{totalContactsCount} Sent</span>
-                <span>{1500 - totalContactsCount} Remaining</span>
+                <span>{totalContactsCount.toLocaleString()} Sent</span>
+                <span>{remainingCount.toLocaleString()} Remaining</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Outreach Strategy Angle Selector */}
+        {/* Outreach Framework Selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#081224] border border-emerald-500/30 shadow-lg">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse ml-1" />
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
               <Flame className="w-3.5 h-3.5 text-amber-400" />
-              Active Outreach Angle:
+              Active Plain-Text Framework:
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {activeTab === 'creators' ? (
-              <button
-                onClick={() => {
-                  setSelectedAngle('15sec');
-                  showToast('🤝 Switched to Creator Partnership Pitch (40-50% Affiliate Rev Share)');
-                }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  selectedAngle !== 'followup'
-                    ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-                title="Simple creator partnership pitch offering free test license + 40-50% revenue share"
-              >
-                <span>🤝 Creator Partnership (40-50% Rev Share)</span>
-              </button>
+              <>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('wifioff');
+                    showToast('Creator Wave Auto-Routing Active: Wave 2 Press gets ZERO affiliate mention.');
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    !selectedAngle.startsWith('followup_')
+                      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                  title="Automatically routes Wave 1 (Partner), Wave 2 (Editorial — no affiliate), and Wave 3 (Community)"
+                >
+                  <span>Auto-Routed Initial Pitch (By Wave)</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('followup_d3');
+                    showToast('Switched to Creator Follow-Up (respects Wave 2 zero-affiliate rule).');
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    selectedAngle.startsWith('followup_')
+                      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>Day 5 Follow-Up</span>
+                </button>
+              </>
             ) : (
               <>
                 <button
                   onClick={() => {
-                    setSelectedAngle('15sec');
-                    showToast('🎯 Switched to Hidden Liability Traps Angle (Highest Reply Rate)');
+                    setSelectedAngle('wifioff');
+                    showToast('Framework A: 45-Second Wi-Fi-Off Test (Zero links on Email 1)');
                   }}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    selectedAngle === '15sec'
+                    selectedAngle === 'wifioff'
                       ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
-                  title="Focuses on 11 PM fatigue, unilateral indemnity expansion, uncarved waivers, and instant 15-second demo"
+                  title="Zero links on Email 1 — asks permission to send a 45-second Wi-Fi-off proof clip"
                 >
-                  <span>🎯 Liability Traps (Recommended)</span>
+                  <span>Framework A: 45s Wi-Fi-Off Test (Default)</span>
                 </button>
 
                 <button
                   onClick={() => {
-                    setSelectedAngle('aba');
-                    showToast('🛡️ Switched to ABA Model Rule 1.6 Ethics Shield Angle');
+                    setSelectedAngle('teardown');
+                    showToast('Framework B: Free Anonymized Closing-Draft Teardown (Zero links on Email 1)');
                   }}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    selectedAngle === 'aba'
+                    selectedAngle === 'teardown'
                       ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
-                  title="Focuses on state bar ethics warnings, subpoena risks, and 100% in-RAM air-gapped compliance"
+                  title="Offers a 1-page sample defect checklist or no-signup offline test link"
                 >
-                  <span>🛡️ ABA 1.6 Ethics Shield</span>
+                  <span>Framework B: Free Anonymized Teardown</span>
                 </button>
 
                 <button
                   onClick={() => {
-                    setSelectedAngle('roi');
-                    showToast('💰 Switched to Anti-SaaS Lifetime ROI Angle ($199 / $299)');
+                    setSelectedAngle('followup_d3');
+                    showToast('Switched to Day 3 Short Bump');
                   }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    selectedAngle === 'roi'
-                      ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'followup_d3'
+                      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
-                  title="Focuses on eliminating $1,800/yr per-seat subscriptions with perpetual lifetime license + continuous evolution"
                 >
-                  <span>💰 Anti-SaaS Lifetime ($199 / $299)</span>
+                  <span>Day 3 Bump</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSelectedAngle('followup_d7');
+                    showToast('Switched to Day 7 Proof Note');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'followup_d7'
+                      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>Day 7 Proof</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSelectedAngle('followup_d14');
+                    showToast('Switched to Day 14 Polite Breakup');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'followup_d14'
+                      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>Day 14 Breakup</span>
                 </button>
               </>
             )}
-
-            <button
-              onClick={() => {
-                setSelectedAngle('followup');
-                showToast('🔄 Switched to Quick Follow-Up Bump Angle (High Response Rate)');
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                selectedAngle === 'followup'
-                  ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
-                  : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
-              }`}
-              title="Ultra-short follow-up bump for previously contacted attorneys"
-            >
-              <span>🔄 Quick Follow-Up (Bump)</span>
-            </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs & Filters */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex flex-wrap items-center gap-2 p-1 bg-white/5 border border-white/10 rounded-2xl">
             <button
@@ -958,11 +1131,11 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
               }`}
             >
               <Sparkles className="w-4 h-4" />
-              US Legal Creators (Affiliate)
+              Legal Creators &amp; Press
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
                 activeTab === 'creators' ? 'bg-slate-950/20 text-slate-950' : 'bg-amber-500/20 text-amber-300'
               }`}>
-                {leadsData.creators.length}
+                {activeCreatorsCount} active / {leadsData.creators.length}
               </span>
             </button>
 
@@ -979,7 +1152,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
                 activeTab === 'attorneys' ? 'bg-slate-950/20 text-slate-950' : 'bg-white/10 text-slate-300'
               }`}>
-                {leadsData.attorneys.length.toLocaleString()}
+                {cleanBoutiqueOnly ? `${cleanAttorneysSlice.length} clean` : leadsData.attorneys.length.toLocaleString()}
               </span>
             </button>
 
@@ -996,13 +1169,51 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
                 activeTab === 'firms' ? 'bg-slate-950/20 text-slate-950' : 'bg-white/10 text-slate-300'
               }`}>
-                {leadsData.firms.length.toLocaleString()}
+                {cleanBoutiqueOnly ? `${cleanFirmsSlice.length} clean` : leadsData.firms.length.toLocaleString()}
               </span>
             </button>
           </div>
 
           {/* Quick Filters */}
           <div className="flex flex-wrap items-center gap-3">
+            {/* Clean Boutique Filter Toggle (1 / Domain) for Attorneys & Firms */}
+            {activeTab !== 'creators' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !cleanBoutiqueOnly;
+                  setCleanBoutiqueOnly(next);
+                  showToast(
+                    next
+                      ? 'Clean Boutique Filter ON: 1 clean transactional decision-maker per non-BigLaw domain.'
+                      : 'Clean Boutique Filter OFF: Showing full raw directory (watch out for duplicates & BigLaw).'
+                  );
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-2 cursor-pointer ${
+                  cleanBoutiqueOnly
+                    ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300 shadow-sm shadow-emerald-500/10'
+                    : 'bg-amber-500/10 border-amber-400/40 text-amber-300 hover:bg-amber-500/20'
+                }`}
+                title="Excludes 54 BigLaw domains, litigators, non-buyers, role emails, non-U.S. URLs, and name-email mismatches; deduplicates to max 1 contact per firm domain"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Clean Boutique Filter (1 / Domain): {cleanBoutiqueOnly ? 'ON' : 'OFF'}</span>
+              </button>
+            ) : (
+              <select
+                value={creatorWaveFilter}
+                onChange={(e) => setCreatorWaveFilter(e.target.value)}
+                className="bg-[#0b1324] border border-amber-500/30 text-amber-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-amber-400 cursor-pointer"
+              >
+                <option value="ACTIVE">Active $0 Sprint Waves (16)</option>
+                <option value="wave1_partner">Wave 1 · Solo/Contract Partners (10)</option>
+                <option value="wave2_editorial">Wave 2 · Editorial Press — No Affiliate (2)</option>
+                <option value="wave3_community">Wave 3 · Communities &amp; Teardowns (4)</option>
+                <option value="skip_paid">Skipped · Paid/Enterprise Desks (6)</option>
+                <option value="ALL">All Creators &amp; Media (22)</option>
+              </select>
+            )}
+
             {/* Status Filter */}
             <div className="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1 text-xs">
               <button
@@ -1019,7 +1230,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                   statusFilter === 'PENDING' ? 'bg-amber-500/20 text-amber-300 font-medium' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                ⏳ Pending
+                Pending
               </button>
               <button
                 onClick={() => setStatusFilter('CONTACTED')}
@@ -1027,7 +1238,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                   statusFilter === 'CONTACTED' ? 'bg-emerald-500/20 text-emerald-300 font-medium' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                ✅ Contacted
+                Contacted
               </button>
               <button
                 onClick={() => setStatusFilter('STARRED')}
@@ -1035,11 +1246,11 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                   statusFilter === 'STARRED' ? 'bg-yellow-500/20 text-yellow-300 font-medium' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                ⭐ Starred
+                Starred
               </button>
             </div>
 
-            {/* Time Zone / Sending Windows (Palestine Local Time) */}
+            {/* Time Zone / Sending Windows (includes DE in EST) */}
             <select
               value={selectedTimeZone}
               onChange={(e) => {
@@ -1048,18 +1259,18 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
               }}
               className="bg-[#0b1324] border border-white/15 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-400 cursor-pointer"
             >
-              <option value="ALL">🕒 All Time Zones / Windows</option>
+              <option value="ALL">All Time Zones / Windows</option>
               <option value="EST">
-                ⚡ EST · 3:30 - 5:00 PM (NY, FL, PA...){activePalestineWindow === 'EST' ? ' 🟢 ACTIVE' : ''}
+                EST · 3:30 - 5:00 PM (NY, DE, PA, FL...){activePalestineWindow === 'EST' ? ' [ACTIVE]' : ''}
               </option>
               <option value="CST">
-                🎯 CST · 4:30 - 6:00 PM (TX, IL, MN...){activePalestineWindow === 'CST' ? ' 🟢 ACTIVE' : ''}
+                CST · 4:30 - 6:00 PM (TX, IL, MN...){activePalestineWindow === 'CST' ? ' [ACTIVE]' : ''}
               </option>
               <option value="MST">
-                🏔️ MST · 5:30 - 7:00 PM (CO, AZ, UT...){activePalestineWindow === 'MST' ? ' 🟢 ACTIVE' : ''}
+                MST · 5:30 - 7:00 PM (CO, AZ, UT...){activePalestineWindow === 'MST' ? ' [ACTIVE]' : ''}
               </option>
               <option value="PST">
-                🌊 PST · 6:30 - 8:00 PM (CA, WA, OR...){activePalestineWindow === 'PST' ? ' 🟢 ACTIVE' : ''}
+                PST · 6:30 - 8:00 PM (CA, WA, OR...){activePalestineWindow === 'PST' ? ' [ACTIVE]' : ''}
               </option>
             </select>
 
@@ -1069,13 +1280,23 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
               onChange={(e) => setSelectedLocation(e.target.value)}
               className="bg-[#0b1324] border border-white/15 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-400 cursor-pointer"
             >
-              <option value="ALL">All Jurisdictions ({locationsList.length - 1})</option>
-              {locationsList.filter(l => l !== 'ALL').map(loc => (
+              <option value="ALL">All Jurisdictions ({Math.max(0, locationsList.length - 1)})</option>
+              {locationsList.filter((l) => l !== 'ALL').map((loc) => (
                 <option key={loc} value={loc}>{loc}</option>
               ))}
             </select>
           </div>
         </div>
+
+        {/* Raw Directory Warning when Clean Filter is toggled OFF */}
+        {activeTab !== 'creators' && !cleanBoutiqueOnly && (
+          <div className="rounded-2xl bg-amber-950/30 border border-amber-500/30 px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+            <span>
+              Raw Directory Mode is active. Never email multiple people at the same firm domain or BigLaw/AmLaw firms — toggle <strong>Clean Boutique Filter (1 / Domain)</strong> back ON before sending.
+            </span>
+          </div>
+        )}
 
         {/* Search Bar & Result Summary */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -1085,11 +1306,11 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${activeTab === 'attorneys' ? 'attorneys' : activeTab === 'creators' ? 'US legal creators' : 'law firms'} by name, channel, email, city...`}
+              placeholder={`Search ${activeTab === 'attorneys' ? 'attorneys' : activeTab === 'creators' ? 'legal creators & press' : 'law firms'} by name, firm, email, city...`}
               className="w-full bg-[#0a0f1d] border border-white/10 focus:border-emerald-500/50 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none transition-all"
             />
             {searchQuery && (
-              <button 
+              <button
                 onClick={() => setSearchQuery('')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-slate-300"
               >
@@ -1114,10 +1335,10 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                 <tr className="border-b border-white/10 bg-white/[0.02] text-slate-400 font-mono text-[11px] uppercase tracking-wider">
                   <th className="py-3.5 px-4 w-12 text-center">Status</th>
                   <th className="py-3.5 px-4">
-                    {activeTab === 'attorneys' ? 'Attorney / Title' : activeTab === 'creators' ? 'Creator / Role' : 'Law Firm Name'}
+                    {activeTab === 'attorneys' ? 'Attorney / Title' : activeTab === 'creators' ? 'Creator / Wave' : 'Law Firm / Specialty'}
                   </th>
                   <th className="py-3.5 px-4">
-                    {activeTab === 'attorneys' ? 'Firm & Specialty' : activeTab === 'creators' ? 'Channel / Focus' : 'Managing Partner'}
+                    {activeTab === 'attorneys' ? 'Firm & Specialty' : activeTab === 'creators' ? 'Channel / Focus' : 'Decision-Maker & Title'}
                   </th>
                   <th className="py-3.5 px-4">Direct Email</th>
                   <th className="py-3.5 px-4">Location</th>
@@ -1136,9 +1357,10 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                     const isContacted = Boolean(contactedMap[item.id]);
                     const isStarred = starredSet.has(item.id);
                     const contactRecord = contactedMap[item.id];
+                    const waveMeta = item.wave ? CREATOR_WAVE_META[item.wave] : null;
 
                     return (
-                      <tr 
+                      <tr
                         key={item.id}
                         className={`hover:bg-white/[0.03] transition-colors ${
                           isContacted ? 'bg-emerald-950/[0.08]' : ''
@@ -1149,7 +1371,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => toggleStar(item.id)}
-                              className={`p-1 rounded hover:bg-white/10 transition-colors ${
+                              className={`p-1 rounded hover:bg-white/10 transition-colors cursor-pointer ${
                                 isStarred ? 'text-amber-400' : 'text-slate-600 hover:text-slate-400'
                               }`}
                               title={isStarred ? 'Unstar' : 'Star high priority'}
@@ -1175,40 +1397,65 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                         <td className="py-3.5 px-4">
                           {activeTab === 'attorneys' || activeTab === 'creators' ? (
                             <div>
-                              <div className="font-medium text-white flex items-center gap-1.5">
+                              <div className="font-medium text-white flex items-center gap-1.5 flex-wrap">
                                 {item.name}
-                                <a 
-                                  href={item.website} 
-                                  target="_blank" 
-                                  rel="noopener noreferrer" 
+                                <a
+                                  href={item.website}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="text-slate-500 hover:text-emerald-400"
                                   title="Open profile"
                                 >
                                   <ExternalLink className="w-3 h-3 inline" />
                                 </a>
+                                {item._cleanTier === 1 && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                    Tier 1 DM
+                                  </span>
+                                )}
+                                {item._cleanTier === 2 && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                                    Tier 2 Partner
+                                  </span>
+                                )}
                               </div>
                               <span className="text-[11px] text-slate-400 block">{item.title}</span>
+                              {waveMeta && (
+                                <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-mono border ${waveMeta.badgeClass}`}>
+                                  {waveMeta.label}
+                                </span>
+                              )}
                             </div>
                           ) : (
                             <div>
-                              <div className="font-medium text-white flex items-center gap-1.5">
+                              <div className="font-medium text-white flex items-center gap-1.5 flex-wrap">
                                 {item.name}
-                                <a 
-                                  href={item.website} 
-                                  target="_blank" 
-                                  rel="noopener noreferrer" 
+                                <a
+                                  href={item.website}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="text-slate-500 hover:text-emerald-400"
                                   title="Open website"
                                 >
                                   <ExternalLink className="w-3 h-3 inline" />
                                 </a>
+                                {item._cleanTier === 1 && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                    Tier 1 DM
+                                  </span>
+                                )}
+                                {item._cleanTier === 2 && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                                    Tier 2 Partner
+                                  </span>
+                                )}
                               </div>
                               <span className="text-[11px] text-emerald-400/80 block">{item.specialty}</span>
                             </div>
                           )}
                         </td>
 
-                        {/* Firm & Specialty or Managing Partner */}
+                        {/* Firm & Specialty or Decision-Maker */}
                         <td className="py-3.5 px-4">
                           {activeTab === 'creators' ? (
                             <div>
@@ -1222,8 +1469,8 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                             </div>
                           ) : (
                             <div>
-                              <span className="text-white block font-medium">{item.managingPartner || 'Managing Partner'}</span>
-                              <span className="text-[11px] text-slate-400 block">Chair & Lead Counsel</span>
+                              <span className="text-white block font-medium">{item.managingPartner || 'Counsel'}</span>
+                              <span className="text-[11px] text-slate-400 block">{item.title || 'Partner'}</span>
                             </div>
                           )}
                         </td>
@@ -1237,7 +1484,7 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                                 navigator.clipboard.writeText(item.email);
                                 showToast(`Copied ${item.email}`);
                               }}
-                              className="text-slate-500 hover:text-white p-0.5 rounded"
+                              className="text-slate-500 hover:text-white p-0.5 rounded cursor-pointer"
                               title="Copy email address"
                             >
                               <Copy className="w-3 h-3" />
@@ -1260,39 +1507,35 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                         {/* Action Buttons */}
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-2">
-                            {/* Primary Gmail 1-Click Button */}
                             <button
                               onClick={() => handleOpenGmail(item, activeTab)}
                               className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-semibold text-xs tracking-wide shadow-md shadow-emerald-500/10 hover:shadow-emerald-500/25 transition-all flex items-center gap-1.5 cursor-pointer"
-                              title="Open Gmail compose tab with pre-filled message"
+                              title="Open plain-text Gmail compose tab"
                             >
                               <Send className="w-3 h-3" />
                               <span>Gmail</span>
                             </button>
 
-                            {/* Mailto fallback */}
                             <button
                               onClick={() => handleOpenMailto(item, activeTab)}
-                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
-                              title="Open in default mail client (Outlook/Apple Mail)"
+                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                              title="Open in default mail client"
                             >
                               <Mail className="w-3.5 h-3.5" />
                             </button>
 
-                            {/* Copy Template */}
                             <button
                               onClick={() => handleCopyTemplate(item, activeTab)}
-                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
-                              title="Copy personalized outreach text to clipboard"
+                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                              title="Copy plain-text subject & body"
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
 
-                            {/* View Preview Modal */}
                             <button
                               onClick={() => setPreviewModalLead({ lead: item, type: activeTab })}
-                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
-                              title="Preview personalized email draft"
+                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                              title="Preview plain-text email draft"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
@@ -1315,16 +1558,16 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
-                className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -1343,15 +1586,15 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400">
-                  Email Preview Inspector
+                  Plain-Text Email Inspector (Zero Links · Zero Unicode Tricks)
                 </span>
                 <h3 className="text-lg font-bold text-white">
                   {previewModalLead.lead.name} ({previewModalLead.lead.firm || 'Law Firm'})
                 </h3>
               </div>
-              <button 
+              <button
                 onClick={() => setPreviewModalLead(null)}
-                className="text-slate-400 hover:text-white text-xl p-1"
+                className="text-slate-400 hover:text-white text-xl p-1 cursor-pointer"
               >
                 ✕
               </button>
@@ -1360,77 +1603,107 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
             {/* Angle Switcher inside Modal */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-black/40 border border-white/10 mb-4 text-xs">
               <span className="text-[10px] font-mono text-slate-400 uppercase font-bold px-1">
-                Strategy Angle:
+                Framework:
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {previewModalLead.type === 'creators' ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAngle('15sec')}
-                    className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                      selectedAngle !== 'followup'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-400 hover:text-white hover:bg-white/5'
-                    }`}
-                  >
-                    🤝 Creator Partnership (40-50%)
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('wifioff')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        !selectedAngle.startsWith('followup_')
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Auto-Routed Pitch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('followup_d3')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle.startsWith('followup_')
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Day 5 Follow-Up
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button
                       type="button"
-                      onClick={() => setSelectedAngle('15sec')}
+                      onClick={() => setSelectedAngle('wifioff')}
                       className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                        selectedAngle === '15sec'
+                        selectedAngle === 'wifioff'
                           ? 'bg-emerald-500 text-slate-950'
                           : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
-                      🎯 Liability Traps
+                      A: 45s Wi-Fi-Off
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSelectedAngle('aba')}
+                      onClick={() => setSelectedAngle('teardown')}
                       className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                        selectedAngle === 'aba'
+                        selectedAngle === 'teardown'
                           ? 'bg-emerald-500 text-slate-950'
                           : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
-                      🛡️ ABA 1.6 Ethics
+                      B: Teardown
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSelectedAngle('roi')}
+                      onClick={() => setSelectedAngle('followup_d3')}
                       className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                        selectedAngle === 'roi'
-                          ? 'bg-emerald-500 text-slate-950'
+                        selectedAngle === 'followup_d3'
+                          ? 'bg-amber-400 text-slate-950'
                           : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
-                      💰 Anti-SaaS Lifetime
+                      Day 3
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('followup_d7')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'followup_d7'
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Day 7
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('followup_d14')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'followup_d14'
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Day 14
                     </button>
                   </>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setSelectedAngle('followup')}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                    selectedAngle === 'followup'
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'text-slate-400 hover:text-white hover:bg-white/5'
-                  }`}
-                >
-                  🔄 Quick Follow-Up
-                </button>
               </div>
             </div>
 
-            {/* Subject */}
             {(() => {
-              const { email, subject, body } = generateEmailData(previewModalLead.lead, previewModalLead.type);
+              const { email, subject, body, wave } = generateEmailData(previewModalLead.lead, previewModalLead.type);
+              const waveMeta = wave ? CREATOR_WAVE_META[wave] : null;
               return (
                 <div className="space-y-4 text-xs">
+                  {waveMeta && (
+                    <div className={`p-2.5 rounded-xl border text-[11px] ${waveMeta.badgeClass}`}>
+                      <strong>{waveMeta.label}:</strong> {waveMeta.pitchSummary}
+                    </div>
+                  )}
+
                   <div>
                     <span className="text-slate-400 block font-mono text-[11px] mb-1">TO:</span>
                     <div className="p-2.5 rounded-xl bg-[#030712] border border-white/10 font-mono text-emerald-300">
@@ -1446,49 +1719,39 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                   </div>
 
                   <div>
-                    <span className="text-slate-400 block font-mono text-[11px] mb-1">BODY:</span>
+                    <span className="text-slate-400 block font-mono text-[11px] mb-1">PLAIN-TEXT BODY:</span>
                     <pre className="p-4 rounded-xl bg-[#030712] border border-white/10 font-sans text-slate-200 text-xs leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto">
                       {body}
                     </pre>
                   </div>
 
-                  {/* Official Corporate Signature Badge */}
-                  <div className="p-3.5 rounded-xl bg-slate-900/90 border border-emerald-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-inner">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-serif font-black text-lg shadow-sm">
-                        M
-                      </div>
-                      <div>
-                        <div className="text-white font-bold text-xs flex items-center gap-2">
-                          <span className="tracking-wide">Mohammed Qaraman</span>
-                          <span className="text-[10px] text-emerald-400 font-mono">Founder</span>
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
-                            100% AIR-GAPPED
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          Nexus ContractGuard™ · Institutional Diligence Systems
-                        </div>
-                        <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                          nexus-os.store · ABA Model Rule 1.6 Compliant
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-[10px] font-mono text-emerald-400 bg-black/60 px-3 py-1.5 rounded-lg border border-emerald-500/20 flex items-center gap-1.5 whitespace-nowrap">
-                      <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>ABA Model Rule 1.6 Shield</span>
-                    </div>
+                  {/* Deliverability & CAN-SPAM Hygiene Strip */}
+                  <div className="p-3 rounded-xl bg-slate-900/90 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-emerald-300">
+                    <span className="flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5" />
+                      0 Links on Email 1
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5" />
+                      0 Hidden Unicode Chars
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5" />
+                      CAN-SPAM Opt-Out + Address
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5" />
+                      1 Contact / Firm Domain
+                    </span>
                   </div>
 
                   <div className="flex justify-end gap-3 pt-3 border-t border-white/10">
                     <button
-                      onClick={() => {
-                        handleCopyTemplate(previewModalLead.lead, previewModalLead.type);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-medium flex items-center gap-1.5 transition-all"
+                      onClick={() => handleCopyTemplate(previewModalLead.lead, previewModalLead.type)}
+                      className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-medium flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      Copy Text
+                      Copy Plain Text
                     </button>
 
                     <button
@@ -1496,10 +1759,10 @@ ${LRM}ABA Model Rule 1.6 Compliant | Zero Network Transmission`;
                         handleOpenGmail(previewModalLead.lead, previewModalLead.type);
                         setPreviewModalLead(null);
                       }}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold flex items-center gap-1.5 transition-all"
+                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      Launch in Gmail Now
+                      Launch in Gmail
                     </button>
                   </div>
                 </div>

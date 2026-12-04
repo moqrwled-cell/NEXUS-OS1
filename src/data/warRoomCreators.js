@@ -1,6 +1,10 @@
 /**
- * Nexus Executive War Room - Verified U.S. Legal Content Creators, Podcasters & LegalTech Media
- * Real published creator, newsletter, and podcast sponsorship contacts for affiliate & review partnerships.
+ * Nexus Executive War Room - Verified U.S. & Global Legal Content Creators, Podcasters & LegalTech Media
+ * Real published creator, newsletter, and podcast contacts segmented by outreach wave:
+ *   - 'wave1_partner'   : Solo/contract educators & YouTubers (free lifetime key + optional 40-50% Whop rev share)
+ *   - 'wave2_editorial' : Pure editorial journalists (ZERO affiliate/commission language — story + free review key only)
+ *   - 'wave3_community' : Small-firm communities & teardown outlets (guest teardown / free member perk)
+ *   - 'skip_paid'       : Paid-sponsor-only or enterprise associations (skip during $0 sprint)
  */
 export const CREATORS_DATA = [
   {
@@ -15,6 +19,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.howtocontract.com',
     specialty: 'Commercial Contracts & Practical Redlining',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'howtocontract.com'
   },
@@ -30,6 +35,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.lawnext.com',
     specialty: 'Legal Technology & Practice Tools Reviews',
+    wave: 'wave2_editorial',
     verified: true,
     domain: 'lawnext.com'
   },
@@ -45,6 +51,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.lawnext.com',
     specialty: 'LegalTech Podcast & Newsletter Placements',
+    wave: 'skip_paid',
     verified: true,
     domain: 'lawnextmedia.com'
   },
@@ -60,6 +67,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://myshingle.com',
     specialty: 'Solo & Small Firm U.S. Attorneys',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'myshingle.com'
   },
@@ -75,6 +83,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://lawfulmasses.com',
     specialty: 'IP Law, Creator Contracts & Tech Policy',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'lawfulmasses.com'
   },
@@ -85,11 +94,12 @@ export const CREATORS_DATA = [
     firm: 'Artificial Lawyer',
     platform: 'Legal AI Newsletter & Media',
     email: 'richard@artificiallawyer.com',
-    city: 'New York, NY',
-    state: 'NY',
-    country: 'USA',
+    city: 'London, UK (Global & U.S. LegalTech)',
+    state: 'UK',
+    country: 'UK',
     website: 'https://www.artificiallawyer.com',
     specialty: 'Legal AI, Contract Automation & LegalTech',
+    wave: 'wave2_editorial',
     verified: true,
     domain: 'artificiallawyer.com'
   },
@@ -105,6 +115,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://redcavelegal.com',
     specialty: 'Solo & Boutique Law Firm Tech Stack',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'redcavelegal.com'
   },
@@ -120,6 +131,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://trial.technology',
     specialty: 'Practical Legal Tech for Litigators & Solos',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'trial.technology'
   },
@@ -135,6 +147,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://nicoleabboud.com',
     specialty: 'Modern Law Practice & Attorney Growth',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'nicoleabboud.com'
   },
@@ -150,6 +163,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://attorneysync.com',
     specialty: 'Small Law Firm Growth & Legal Tech',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'attorneysync.com'
   },
@@ -165,6 +179,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.attorneyatwork.com',
     specialty: 'Practice Tips & Tools for Solo/Small Firms',
+    wave: 'skip_paid',
     verified: true,
     domain: 'attorneyatwork.com'
   },
@@ -180,6 +195,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://roseninstitute.com',
     specialty: 'Flat-Fee Practice Systems & Firm Efficiency',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'roseninstitute.com'
   },
@@ -195,6 +211,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.denniskennedy.blog',
     specialty: 'Legal Innovation, Workflows & Tech Tools',
+    wave: 'wave1_partner',
     verified: true,
     domain: 'denniskennedy.com'
   },
@@ -210,6 +227,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://maximumlawyer.com',
     specialty: 'Solo & Small Law Firm Owners & Systems',
+    wave: 'wave3_community',
     verified: true,
     domain: 'maximumlawyer.com'
   },
@@ -225,6 +243,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://mymodernlaw.com',
     specialty: 'Modern Law Firm Workflows & Legal Tech',
+    wave: 'wave3_community',
     verified: true,
     domain: 'mymodernlaw.com'
   },
@@ -240,6 +259,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://andersonadvisors.com',
     specialty: 'Real Estate Investor Contracts & LLC Structuring',
+    wave: 'skip_paid',
     verified: true,
     domain: 'andersonadvisors.com'
   },
@@ -255,6 +275,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.lawinsider.com',
     specialty: 'Contract Teardowns & Clause Drafting',
+    wave: 'wave3_community',
     verified: true,
     domain: 'lawinsider.com'
   },
@@ -270,6 +291,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://legaltalknetwork.com',
     specialty: 'U.S. Attorney & Solo Practitioner Podcasts',
+    wave: 'skip_paid',
     verified: true,
     domain: 'legaltalknetwork.com'
   },
@@ -285,6 +307,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.youtube.com',
     specialty: 'Independent Attorney Education & Analysis',
+    wave: 'wave1_partner',
     verified: true,
     domain: '2arrows.net'
   },
@@ -300,6 +323,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://lawyerist.com',
     specialty: 'Solo & Small Law Firm Innovation',
+    wave: 'wave3_community',
     verified: true,
     domain: 'lawyerist.com'
   },
@@ -315,6 +339,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://legalversemedia.com',
     specialty: 'In-House Counsel & LegalTech Buyers',
+    wave: 'skip_paid',
     verified: true,
     domain: 'legalversemedia.com'
   },
@@ -330,6 +355,7 @@ export const CREATORS_DATA = [
     country: 'USA',
     website: 'https://www.acc.com',
     specialty: 'In-House Corporate Counsel Legal Resources',
+    wave: 'skip_paid',
     verified: true,
     domain: 'acc.com'
   }

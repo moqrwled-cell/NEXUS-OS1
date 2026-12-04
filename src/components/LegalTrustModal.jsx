@@ -329,14 +329,14 @@ export default function LegalTrustModal({ isOpen, onClose, initialTab = 'privacy
                   onClick={onOpenSupport}
                   className="text-zinc-300 hover:text-emerald-400 underline underline-offset-4 transition-colors cursor-pointer"
                 >
-                  Contact Support (nexus.os.store@gmail.com)
+                  Contact Support (support@nexus-os.store)
                 </button>
               ) : (
                 <a
-                  href="mailto:nexus.os.store@gmail.com"
+                  href="mailto:support@nexus-os.store"
                   className="text-zinc-300 hover:text-emerald-400 transition-colors"
                 >
-                  nexus.os.store@gmail.com
+                  support@nexus-os.store
                 </a>
               )}
             </span>

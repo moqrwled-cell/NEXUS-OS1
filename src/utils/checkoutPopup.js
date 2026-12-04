@@ -42,12 +42,17 @@ export const openSeamlessCheckout = (options = {}) => {
     ? `${targetUrl}&return_url=${returnUrl}&redirect_url=${returnUrl}` 
     : `${targetUrl}?return_url=${returnUrl}&redirect_url=${returnUrl}`;
 
-  // Open centered popup window
+  // Open centered popup window with automatic full-page fallback if blocked by browser/firm policy
   const popup = window.open(
     checkoutUrl,
     'NexusSecureCheckout',
     `width=${width},height=${height},top=${top},left=${left},resizable=yes,scrollbars=yes,status=no,toolbar=no,menubar=no`
   );
+
+  if (!popup || popup.closed || typeof popup.closed === 'undefined') {
+    window.location.href = checkoutUrl;
+    return null;
+  }
 
   // Message listener from /welcome window
   const handleMessage = (event) => {

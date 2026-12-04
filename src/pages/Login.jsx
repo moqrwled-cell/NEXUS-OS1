@@ -290,7 +290,7 @@ export default function Login() {
               <span>Continuous Evolution: All future engine releases & upcoming modules included free forever.</span>
             </p>
             <p className="text-[10px] font-mono text-zinc-400 text-center">
-              14-Day Money-Back Guarantee • Instant Whop Checkout with Apple Pay & Cards
+              30-Day Money-Back Guarantee · Secure Checkout via Whop / Stripe (Cards &amp; Apple Pay)
             </p>
           </div>
         </div>

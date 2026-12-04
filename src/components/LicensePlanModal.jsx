@@ -182,7 +182,7 @@ export default function LicensePlanModal({ isOpen, onClose, onSelectPlan }) {
           </div>
           <div className="flex items-center gap-1.5">
             <Lock size={12} className="text-zinc-500 shrink-0" />
-            <span>Encrypted 256-Bit Whop Checkout</span>
+            <span>Secure Checkout via Whop / Stripe · Instant License Key + Tax Receipt</span>
           </div>
         </div>
       </motion.div>

@@ -514,6 +514,10 @@ export default function ContractCompare({ isDemoMode = false }) {
               {activeTool === 'redact' && (
                 <motion.div key="redact" initial={{opacity:0, y:8}} animate={{opacity:1, y:0}} exit={{opacity:0, y:-8}} className="h-full">
                   <PIIRedactorView 
+                    isDemo={isDemo}
+                    onTriggerUpgrade={() => {
+                      setShowPlanModal(true);
+                    }}
                     onOpenGuide={() => {
                       setGuideModalTab('redact');
                       setShowGuideModal(true);
@@ -666,7 +670,7 @@ function SettingsModal({ isOpen, onClose, licenseData, workstationFp, onDeactiva
       `Purchased Plan: Law Firm Suite ($299 Perpetual License)`,
       `Workstation Hardware ID (Purchaser Admin): ${workstationFp || 'DEV-NEXUS-ADMIN'}`,
       `Date Issued: ${new Date().toLocaleDateString()}`,
-      `Support Email: nexus.os.store@gmail.com`,
+      `Support Email: support@nexus-os.store`,
       '',
       'INSTRUCTIONS FOR YOUR LEGAL TEAM:',
       '1. Open ContractGuard on each attorney / associate workstation.',
@@ -688,7 +692,7 @@ function SettingsModal({ isOpen, onClose, licenseData, workstationFp, onDeactiva
     lines.push('');
     lines.push('MACHINE MIGRATION PROTOCOL:');
     lines.push('To transfer a seat to a new computer, open Workstation Settings -> click "Deactivate from this Machine", then enter the key on the new computer.');
-    lines.push('For priority technical support: nexus.os.store@gmail.com');
+    lines.push('For priority technical support: support@nexus-os.store');
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -961,10 +965,10 @@ function SettingsModal({ isOpen, onClose, licenseData, workstationFp, onDeactiva
             <div>
               <p className="font-semibold text-white">Direct Developer & Legal Tech Support</p>
               <a
-                href="mailto:nexus.os.store@gmail.com"
+                href="mailto:support@nexus-os.store"
                 className="text-emerald-400 hover:underline font-mono text-[11px]"
               >
-                nexus.os.store@gmail.com
+                support@nexus-os.store
               </a>
             </div>
           </div>
@@ -972,7 +976,7 @@ function SettingsModal({ isOpen, onClose, licenseData, workstationFp, onDeactiva
           <div className="flex items-center gap-2 self-end sm:self-auto">
             <button
               type="button"
-              onClick={() => copyText('nexus.os.store@gmail.com', 'support_email')}
+              onClick={() => copyText('support@nexus-os.store', 'support_email')}
               className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-mono flex items-center gap-1.5 cursor-pointer"
             >
               {copiedField === 'support_email' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
@@ -1298,18 +1302,35 @@ function ContractAnalyzerView({
     setTimeout(() => setCopiedDefsSuccess(false), 3000);
   };
 
-  const handleRunHarmonizer = (textOverride = null) => {
-    if (isDemo && auditsLeft <= 0) {
-      if (onOpenCheckout) {
-        onOpenCheckout('firm');
-      } else {
-        openSeamlessCheckout({ plan: 'firm', toolName: 'contractcompare' });
-      }
-      return;
+  const isBuiltInSampleText = (candidateText) => {
+    const trimmed = (candidateText || '').trim();
+    if (!trimmed) return false;
+    if (
+      trimmed === HAZARDOUS_SAMPLE_CONTRACT.trim() ||
+      trimmed === SAAS_SAMPLE_CONTRACT.trim()
+    ) {
+      return true;
     }
+    return Object.values(SAMPLE_DEALS || {}).some(
+      (deal) => deal?.text && trimmed === deal.text.trim()
+    );
+  };
+
+  const handleRunHarmonizer = (textOverride = null) => {
     const rawInput = typeof textOverride === 'string' ? textOverride : text;
     if (!rawInput || !rawInput.trim()) return;
-    if (isDemo && onConsumeAudit) onConsumeAudit();
+    const isPreset = isBuiltInSampleText(rawInput);
+    if (isDemo && !isPreset) {
+      if (auditsLeft <= 0) {
+        if (onOpenCheckout) {
+          onOpenCheckout('firm');
+        } else {
+          openSeamlessCheckout({ plan: 'firm', toolName: 'contractcompare' });
+        }
+        return;
+      }
+      if (onConsumeAudit) onConsumeAudit();
+    }
     setIsHarmonizing(true);
     setTimeout(() => {
       try {
@@ -1325,17 +1346,20 @@ function ContractAnalyzerView({
   };
 
   const handleRunLiabilityAudit = (textOverride = null) => {
-    if (isDemo && auditsLeft <= 0) {
-      if (onOpenCheckout) {
-        onOpenCheckout('firm');
-      } else {
-        openSeamlessCheckout({ plan: 'firm', toolName: 'contractcompare' });
-      }
-      return;
-    }
     const rawInput = typeof textOverride === 'string' ? textOverride : text;
     if (!rawInput || !rawInput.trim()) return;
-    if (isDemo && onConsumeAudit) onConsumeAudit();
+    const isPreset = isBuiltInSampleText(rawInput);
+    if (isDemo && !isPreset) {
+      if (auditsLeft <= 0) {
+        if (onOpenCheckout) {
+          onOpenCheckout('firm');
+        } else {
+          openSeamlessCheckout({ plan: 'firm', toolName: 'contractcompare' });
+        }
+        return;
+      }
+      if (onConsumeAudit) onConsumeAudit();
+    }
     setIsAnalyzingLiability(true);
     setTimeout(() => {
       try {
@@ -1602,18 +1626,6 @@ function ContractAnalyzerView({
       overridePayload?.isRestoredSession
     );
 
-    if (isDemo && !isFreeInternalRefresh) {
-      if (auditsLeft <= 0) {
-        if (onOpenCheckout) {
-          onOpenCheckout('firm');
-        } else {
-          openSeamlessCheckout({ plan: 'firm', toolName: 'contractcompare' });
-        }
-        return;
-      }
-      if (onConsumeAudit) onConsumeAudit();
-    }
-
     const targetText = overridePayload?.text !== undefined ? overridePayload.text : text;
     const targetBaseline = overridePayload?.baselineText !== undefined ? overridePayload.baselineText : baselineText;
     const targetMode = overridePayload?.mode || analysisMode;
@@ -1630,10 +1642,22 @@ function ContractAnalyzerView({
       return;
     }
 
+    // Exempt built-in evaluation presets from decrementing the 3 free user-draft audits
+    const isBuiltInPreset = isBuiltInSampleText(targetText);
+
+    if (isDemo && !isFreeInternalRefresh && !isBuiltInPreset) {
+      if (auditsLeft <= 0) {
+        if (onOpenCheckout) {
+          onOpenCheckout('firm');
+        } else {
+          openSeamlessCheckout({ plan: 'firm', toolName: 'contractcompare' });
+        }
+        return;
+      }
+      if (onConsumeAudit) onConsumeAudit();
+    }
+
     // Prevent stale metadata from an earlier preset or uploaded file bleeding into newly pasted contracts
-    const isBuiltInPreset =
-      targetText.trim() === HAZARDOUS_SAMPLE_CONTRACT.trim() ||
-      targetText.trim() === SAAS_SAMPLE_CONTRACT.trim();
     if (!overridePayload?.title && !manualMetaDirtyRef.current && !isBuiltInPreset) {
       const detected = detectContractMetadata(targetText);
       targetTitle = detected.title || 'Commercial Contract Agreement';
@@ -1708,7 +1732,7 @@ function ContractAnalyzerView({
       const sampleParam = typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('sample')
         : null;
-      handleLoadSampleCase(sampleParam === 'saas' ? 'saas' : 'ma', false);
+      handleLoadSampleCase(sampleParam === 'saas' ? 'saas' : 'ma', true);
     }
   }, [isDemo]);
 
@@ -1838,7 +1862,7 @@ function ContractAnalyzerView({
             <>
               <button
                 type="button"
-                onClick={() => handleLoadSampleCase('ma')}
+                onClick={() => handleLoadSampleCase('ma', true)}
                 className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
                 title="Load M&A Agreement with $45,000 clerical discrepancy and broken Section 14.2"
               >
@@ -1846,7 +1870,7 @@ function ContractAnalyzerView({
               </button>
               <button
                 type="button"
-                onClick={() => handleLoadSampleCase('saas')}
+                onClick={() => handleLoadSampleCase('saas', true)}
                 className="px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
                 title="Load SaaS MSA with broken Exhibit C and liability cap collision"
               >
@@ -2590,6 +2614,26 @@ function ContractAnalyzerView({
               </div>
             </div>
           </div>
+
+          {/* Restrained Inline Demo Verification & Perpetual License CTA */}
+          {isDemo && (
+            <div className="px-4 py-3 rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-2.5 text-xs text-zinc-300 leading-relaxed">
+                <ShieldCheck size={15} className="text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+                <span>
+                  Verified locally in RAM (0 KB uploaded). Unlock unlimited perpetual access — <span className="text-zinc-100 font-medium">$199 Solo / $299 5-Seat Firm</span>, less than 1 billable hour.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => (onOpenCheckout ? onOpenCheckout('firm') : openSeamlessCheckout({ plan: 'firm', toolName: 'contractcompare' }))}
+                className="px-3.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-semibold text-xs transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+              >
+                <Lock size={12} />
+                <span>Unlock Perpetual License</span>
+              </button>
+            </div>
+          )}
 
           {/* Single Unified Underline HUD Tab Bar */}
           <div className="flex items-center gap-1 overflow-x-auto border-b border-white/[0.08] custom-scrollbar text-xs">
@@ -4474,7 +4518,7 @@ Counsel of Record for ${clientParty || 'Client Principal'}`}
 // =========================================================================
 // 2. SMART PII REDACTOR VIEW (Toggleable Rules + Live Counts + Mask Styles)
 // =========================================================================
-function PIIRedactorView({ onOpenGuide }) {
+function PIIRedactorView({ onOpenGuide, isDemo = false, onTriggerUpgrade }) {
   const [text, setText] = useState('');
   const [activeRuleIds, setActiveRuleIds] = useState(['ssn', 'creditCard', 'bankAccount', 'email', 'phone', 'ip', 'ein']);
   const [customKeywordInput, setCustomKeywordInput] = useState('');
@@ -4618,6 +4662,18 @@ function PIIRedactorView({ onOpenGuide }) {
             Permanently sanitize Social Security numbers, banking info, and confidential names locally in memory.
           </p>
         </div>
+        {isDemo && (
+          <div className="flex items-center gap-2.5 text-xs shrink-0">
+            <span className="text-zinc-400 font-mono">Evaluation Sandbox · Included in Firm Suite</span>
+            <button
+              type="button"
+              onClick={() => onTriggerUpgrade?.('firm')}
+              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer"
+            >
+              Unlock Firm Suite
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Rules Selector Bar */}
@@ -4806,6 +4862,7 @@ function BatesStamperView({ onOpenGuide, isDemo = false, onTriggerUpgrade }) {
   const [isDragging, setIsDragging] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [lastBundle, setLastBundle] = useState(null);
+  const [statusBanner, setStatusBanner] = useState(null);
 
   const [batesRunsLeft, setBatesRunsLeft] = useState(() => {
     try {
@@ -4820,14 +4877,17 @@ function BatesStamperView({ onOpenGuide, isDemo = false, onTriggerUpgrade }) {
     const selected = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
     if (isDemo) {
       if (files.length >= 1 || selected.length > 1) {
-        alert("Evaluation Sandbox Limit: Master multi-document binder consolidation (up to 5,000 pages) requires a Firm Suite License ($299). In trial mode, only single document testing is permitted.");
-        if (onTriggerUpgrade) onTriggerUpgrade('firm');
+        setStatusBanner({
+          type: 'limit',
+          message: 'Evaluation Sandbox Limit: Multi-document binder consolidation (up to 5,000 pages) requires the Law Firm Suite ($299). Single-PDF testing remains available in demo mode.'
+        });
         if (files.length === 0 && selected.length > 0) {
           setFiles([selected[0]]);
         }
         return;
       }
     }
+    setStatusBanner(null);
     setFiles(prev => [...prev, ...selected]);
   };
 
@@ -4839,14 +4899,17 @@ function BatesStamperView({ onOpenGuide, isDemo = false, onTriggerUpgrade }) {
       const selected = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
       if (isDemo) {
         if (files.length >= 1 || selected.length > 1) {
-          alert("Evaluation Sandbox Limit: Master multi-document binder consolidation (up to 5,000 pages) requires a Firm Suite License ($299). In trial mode, only single document testing is permitted.");
-          if (onTriggerUpgrade) onTriggerUpgrade('firm');
+          setStatusBanner({
+            type: 'limit',
+            message: 'Evaluation Sandbox Limit: Multi-document binder consolidation (up to 5,000 pages) requires the Law Firm Suite ($299). Single-PDF testing remains available in demo mode.'
+          });
           if (files.length === 0 && selected.length > 0) {
             setFiles([selected[0]]);
           }
           return;
         }
       }
+      setStatusBanner(null);
       setFiles(prev => [...prev, ...selected]);
     }
   };
@@ -4870,12 +4933,16 @@ function BatesStamperView({ onOpenGuide, isDemo = false, onTriggerUpgrade }) {
 
     if (isDemo) {
       if (batesRunsLeft <= 0) {
-        alert("Evaluation Sandbox Limit Reached: You have completed your free Bates stamping test runs. Please upgrade to Firm Suite ($299) for unlimited court productions and master binders.");
+        setStatusBanner({
+          type: 'limit',
+          message: 'Evaluation Sandbox Limit Reached: You have completed your 2 free Bates stamping test runs. Unlock the Law Firm Suite ($299, 5 seats) for unlimited court productions and master binders.'
+        });
         if (onTriggerUpgrade) onTriggerUpgrade('firm');
         return;
       }
     }
 
+    setStatusBanner(null);
     setIsProcessing(true);
     setProgress({ current: 0, total: 0 });
 
@@ -4912,7 +4979,10 @@ function BatesStamperView({ onOpenGuide, isDemo = false, onTriggerUpgrade }) {
       bundle.download();
     } catch (err) {
       console.error(err);
-      alert("Error during Bates Stamping: " + err.message);
+      setStatusBanner({
+        type: 'error',
+        message: 'Error during Bates Stamping: ' + (err?.message || 'Unable to process PDF locally.')
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -4942,6 +5012,41 @@ function BatesStamperView({ onOpenGuide, isDemo = false, onTriggerUpgrade }) {
           </div>
         )}
       </div>
+
+      {statusBanner && (
+        <div
+          role="status"
+          className={`px-4 py-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+            statusBanner.type === 'error'
+              ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-2.5 leading-relaxed">
+            <AlertCircle size={15} className="shrink-0 mt-0.5 sm:mt-0" />
+            <span>{statusBanner.message}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+            {statusBanner.type === 'limit' && (
+              <button
+                type="button"
+                onClick={() => onTriggerUpgrade?.('firm')}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Unlock Firm Suite ($299)
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setStatusBanner(null)}
+              aria-label="Dismiss status message"
+              className="p-1 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Configuration Grid */}
       <div className="p-5 rounded-xl bg-[#111115] border border-white/[0.08] flex flex-col gap-4">

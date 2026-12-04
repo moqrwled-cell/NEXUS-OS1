@@ -279,7 +279,7 @@ export default function Welcome() {
     content += `1. In ContractGuard Settings, click "Deactivate from this Machine".\n`;
     content += `2. Open ContractGuard on your new machine and paste your key.\n`;
     content += `3. The key will bind automatically to the new workstation hardware ID.\n\n`;
-    content += `Enterprise Support Desk: nexus.os.store@gmail.com\n`;
+    content += `Enterprise Support Desk: support@nexus-os.store\n`;
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -399,11 +399,11 @@ export default function Welcome() {
                 ← Return to Nexus Home
               </button>
               <a
-                href="mailto:nexus.os.store@gmail.com"
+                href="mailto:support@nexus-os.store"
                 className="px-5 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-300 font-semibold text-xs transition-all flex items-center gap-1.5"
               >
                 <Mail size={13} className="text-cyan-400" />
-                <span>Contact Support (nexus.os.store@gmail.com)</span>
+                <span>Contact Support (support@nexus-os.store)</span>
               </a>
             </div>
           </div>
@@ -642,10 +642,10 @@ export default function Welcome() {
                   Deactivate from this Machine (Migrate License)
                 </button>
                 <a
-                  href="mailto:nexus.os.store@gmail.com"
+                  href="mailto:support@nexus-os.store"
                   className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
                 >
-                  nexus.os.store@gmail.com
+                  support@nexus-os.store
                 </a>
               </div>
             </div>

@@ -10,7 +10,7 @@ const DEFAULT_SUPPORT_TOPICS = [
   'Technical Bug or Deployment Inquiry'
 ];
 
-const SUPPORT_EMAIL = 'nexus.os.store@gmail.com';
+const SUPPORT_EMAIL = 'support@nexus-os.store';
 
 export default function ContactModal({
   isOpen,

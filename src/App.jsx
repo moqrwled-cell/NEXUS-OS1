@@ -41,7 +41,7 @@ export default function App() {
   const faqs = [
     {
       q: 'How does ContractGuard protect attorney-client privilege under ABA Model Rule 1.6?',
-      a: 'All contract parsing, diffing, PII scrubbing, and PDF generation execute locally inside your browser’s volatile memory (RAM). Zero contract text or metadata leaves your device, preserving confidentiality without third-party cloud BAAs.'
+      a: 'All contract parsing, diffing, PII scrubbing, and PDF generation execute locally inside your browser’s volatile memory (RAM). Zero contract text or metadata leaves your device—engineered to support ABA Model Rule 1.6 confidentiality without third-party cloud uploads. You can verify this live in Chrome DevTools with Wi-Fi turned off.'
     },
     {
       q: 'Why use a deterministic AST engine instead of ChatGPT or public LLMs?',
@@ -57,7 +57,7 @@ export default function App() {
     },
     {
       q: 'How does lifetime licensing work ($199 vs. $299), and can I move seats?',
-      a: 'Both plans are one-time perpetual purchases with zero recurring subscriptions. Solo ($199) binds cryptographically to 1 workstation (transferable with one click when upgrading hardware). Law Firm Suite ($299) unlocks 5 team seats plus PII Redaction, Bates Stamping, and the AmLaw 100 Template Vault.'
+      a: 'Both plans are one-time perpetual purchases with zero recurring subscriptions. Solo ($199) binds cryptographically to 1 workstation (transferable with one click when upgrading hardware). Law Firm Suite ($299) unlocks 5 team seats plus PII Redaction, Bates Stamping, and the 12-Template U.S. Commercial Vault.'
     }
   ];
 
@@ -189,17 +189,17 @@ export default function App() {
             <div className="lg:col-span-7 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#111115] border border-white/[0.08] text-zinc-300 text-[11px] font-mono mb-6">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>Zero-Cloud Legal Verification · ABA Model Rule 1.6 Compliant</span>
+                <span>Zero-Cloud Browser Studio · Built to Support ABA Model Rule 1.6</span>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-normal font-serif tracking-tight text-white leading-[1.08] mb-5">
-                Pre-Signing Contract Defense.
+                Catch $50k Liability Traps &amp; Silent Redlines.
                 <br />
-                <span className="text-emerald-400">Verified Locally in Browser RAM.</span>
+                <span className="text-emerald-400">Without Uploading Client Files.</span>
               </h1>
 
               <p className="text-base text-zinc-400 leading-relaxed mb-7 max-w-xl">
-                Upload or paste any counterparty agreement before closing to catch numerical clerical discrepancies ($250k vs. $205k), dangling cross-references, silent redline edits, and liability cap traps—without transmitting a single byte to external servers.
+                Built for U.S. solo and boutique transactional counsel. Drop any Word (.docx) or PDF draft before closing to catch numerical discrepancies ($250k vs. $205k), dangling cross-references, unmarked counterparty edits, and gutted indemnities—100% locally in browser RAM with zero cloud upload.
               </p>
 
               {/* Direct Try or Buy Actions */}
@@ -392,15 +392,15 @@ export default function App() {
         {/* ========================================================================= */}
         <section id="security" className="px-6 md:px-12 lg:px-20 max-w-7xl mx-auto mb-24 scroll-mt-20">
           <div className="p-8 md:p-10 rounded-xl bg-[#111115] border border-white/[0.08]">
-            <div className="max-w-2xl mb-8">
+              <div className="max-w-2xl mb-8">
               <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-400">
-                Confidentiality Guarantee
+                Verifiable Confidentiality Architecture
               </span>
               <h2 className="text-2xl md:text-4xl font-normal font-serif text-white mt-2 mb-3">
-                Engineered Around ABA Model Rule 1.6
+                Engineered to Support ABA Model Rule 1.6
               </h2>
               <p className="text-xs md:text-sm text-zinc-400 leading-relaxed">
-                Attorneys carry an affirmative ethical duty to prevent unauthorized disclosure of client matters. ContractGuard eliminates third-party server risk by running entirely inside local browser RAM.
+                Attorneys carry an affirmative ethical duty under ABA Model Rule 1.6(c) to prevent unauthorized disclosure of client matters. ContractGuard runs 100% locally in browser RAM—never take a vendor&apos;s word for it, verify zero network egress in Chrome DevTools with Wi-Fi off.
               </p>
             </div>
 
@@ -429,6 +429,42 @@ export default function App() {
                 </p>
               </div>
             </div>
+
+            {/* 3-Step Self-Verification Strip */}
+            <div className="mt-6 pt-6 border-t border-white/[0.06]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-400">
+                  Verify Zero-Cloud Yourself in 10 Seconds
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/demo')}
+                  className="text-[11px] font-mono text-zinc-300 hover:text-emerald-400 underline underline-offset-4 transition-colors cursor-pointer self-start sm:self-auto"
+                >
+                  Open /demo to run the Wi-Fi-Off test →
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3.5 rounded-lg bg-[#09090B] border border-white/[0.06] flex items-start gap-3">
+                  <span className="font-mono text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 rounded shrink-0">01</span>
+                  <p className="text-zinc-400 leading-relaxed">
+                    Open <span className="text-zinc-200 font-mono">/demo</span>, press <span className="text-zinc-200 font-mono">F12</span> (DevTools), and open the <span className="text-zinc-200 font-medium">Network</span> tab.
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-[#09090B] border border-white/[0.06] flex items-start gap-3">
+                  <span className="font-mono text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 rounded shrink-0">02</span>
+                  <p className="text-zinc-400 leading-relaxed">
+                    Toggle your computer&apos;s <span className="text-zinc-200 font-medium">Wi-Fi OFF</span> or switch to Airplane Mode.
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-[#09090B] border border-white/[0.06] flex items-start gap-3">
+                  <span className="font-mono text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 rounded shrink-0">03</span>
+                  <p className="text-zinc-400 leading-relaxed">
+                    Drop any <span className="text-zinc-200 font-mono">.docx</span> or <span className="text-zinc-200 font-mono">.pdf</span> contract and audit—confirm <span className="text-emerald-400 font-mono">0 requests · 0 B</span> sent.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -438,13 +474,13 @@ export default function App() {
         <section id="pricing" className="px-6 md:px-12 lg:px-20 max-w-7xl mx-auto mb-24 scroll-mt-20">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-zinc-500">
-              Institutional Licensing
+              Solo &amp; Boutique Licensing
             </span>
             <h2 className="text-3xl md:text-4xl font-normal font-serif text-white mt-2 tracking-tight">
-              One-Time Investment. Perpetual Ownership.
+              Less Than One Billable Hour. Own It Forever.
             </h2>
             <p className="text-sm text-zinc-400 mt-2.5 leading-relaxed">
-              No recurring annual fees or per-document SaaS surcharges. Purchase once and activate locally across your practice.
+              No $2,400/yr cloud AI seat tax or per-document SaaS surcharges. Purchase once for perpetual local ownership across your practice.
             </p>
           </div>
 
@@ -557,7 +593,7 @@ export default function App() {
                   </div>
                   <div className="flex items-start gap-2.5">
                     <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                    <span>12 Master AmLaw 100 Templates + Word (.docx) Export</span>
+                    <span>12 U.S. Commercial &amp; Transactional Templates + Word (.docx) Export</span>
                   </div>
                 </div>
               </div>
@@ -581,7 +617,7 @@ export default function App() {
           </div>
 
           <div className="text-center mt-6 text-xs font-mono text-zinc-500">
-            Includes future engine updates · 30-day money-back guarantee ·{' '}
+            Secure checkout via Whop / Stripe · Instant license key + tax receipt · 30-day money-back guarantee ·{' '}
             <button
               type="button"
               onClick={() => navigate('/demo')}
@@ -663,6 +699,40 @@ export default function App() {
                 className="px-5 py-2.5 rounded-lg bg-[#09090B] hover:bg-zinc-900 border border-white/[0.08] text-zinc-200 font-medium text-xs md:text-sm transition-colors cursor-pointer"
               >
                 View Perpetual Plans ($199 / $299)
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 8B. FOUNDER TRANSPARENCY & DIRECT ACCOUNTABILITY                          */}
+        {/* ========================================================================= */}
+        <section className="px-6 md:px-12 lg:px-20 max-w-5xl mx-auto mb-16">
+          <div className="rounded-xl p-6 md:p-8 bg-[#111115] border border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="max-w-2xl space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-400">
+                Built by Mohammed Qaraman — Why Zero-Cloud?
+              </span>
+              <h3 className="text-lg md:text-xl font-serif font-normal text-white tracking-tight">
+                Independent Software Crafted for Solo &amp; Boutique Counsel
+              </h3>
+              <p className="text-xs md:text-sm text-zinc-400 leading-relaxed">
+                Most legal AI startups charge $2,400+/year per seat and upload privileged client drafts to third-party LLM servers. I built Nexus ContractGuard as an independent, deterministic browser workstation so solo attorneys and boutique firms can catch clerical dollar typos, missing exhibits, silent redlines, and liability cap traps locally in RAM—with zero cloud storage and a one-time license you own outright.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 shrink-0 text-xs">
+              <a
+                href="mailto:support@nexus-os.store"
+                className="px-4 py-2 rounded-lg bg-[#09090B] hover:bg-zinc-900 border border-white/[0.08] text-zinc-200 font-mono text-[11px] text-center transition-colors"
+              >
+                support@nexus-os.store
+              </a>
+              <button
+                type="button"
+                onClick={() => setIsContactModalOpen(true)}
+                className="px-4 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 font-medium text-xs transition-colors cursor-pointer"
+              >
+                Direct Founder Support
               </button>
             </div>
           </div>
