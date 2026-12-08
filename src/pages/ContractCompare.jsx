@@ -1,4 +1,5 @@
 import { downloadDiligenceCertificatePDF } from '../utils/diligenceCertificatePdfGenerator';
+import DiligenceCertificateModal from '../components/DiligenceCertificateModal';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -4202,314 +4203,31 @@ Counsel of Record for ${clientParty || 'Client Principal'}`}
         </div>
       )}
 
-{/* PRE-SIGNING DILIGENCE CERTIFICATE MODAL */}
-      <AnimatePresence>
-        {showCertificateModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-xl">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowCertificateModal(false)}
-              className="absolute inset-0"
-            />
-
-            <motion.div
-              initial={{ scale: 0.94, opacity: 0, y: 15 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.94, opacity: 0, y: 15 }}
-              transition={{ type: 'spring', damping: 26, stiffness: 300 }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-4xl rounded-2xl md:rounded-3xl border-2 border-emerald-500/40 bg-[#061219] overflow-hidden shadow-[0_25px_90px_rgba(0,0,0,0.95)] z-10 flex flex-col max-h-[92vh]"
-            >
-              <div className="px-6 py-4 bg-[#040C12] border-b border-emerald-500/30 flex items-center justify-between text-xs text-zinc-300">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                    <Scale size={16} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-                      <span>PRE-SIGNING DILIGENCE & INTEGRITY CERTIFICATE</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                        100% AUDITED
-                      </span>
-                    </h3>
-                    <p className="text-[11px] text-zinc-400 font-mono">
-                      Air-Gapped Client-Side Execution · ABA Model Rule 1.6 Privileged Work Product
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setShowCertificateModal(false)}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-6 md:p-8 overflow-y-auto space-y-6 text-zinc-200 custom-scrollbar bg-[#050D14]">
-                <div className="p-5 rounded-xl bg-[#090D14] border border-white/10 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
-                    <div>
-                      <span className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-widest">
-                        NEXUS CONTRACTGUARD™ · EXECUTIVE MEMORANDUM
-                      </span>
-                      <h4 className="text-xl font-black text-white mt-0.5">
-                        {documentTitle || 'Master Asset Purchase Agreement'}
-                      </h4>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[10px] font-mono text-zinc-400 block">CERTIFICATE SERIAL</span>
-                      <span className="font-mono text-xs font-bold text-cyan-300">
-                        CG-CERT-{certificateHash ? certificateHash.substring(0, 12).toUpperCase() : '9FA821B043DE'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-3 text-xs font-mono">
-                    <div>
-                      <span className="text-zinc-500 text-[10px] block">AUDIT TIMESTAMP</span>
-                      <span className="text-zinc-200 font-semibold">{certificateDate || 'November 1, 2026'}</span>
-                    </div>
-                    <div>
-                      <span className="text-zinc-500 text-[10px] block">CLIENT COUNSEL</span>
-                      <span className="text-zinc-200 font-semibold">{clientParty || 'Acme Holdings LLC'}</span>
-                    </div>
-                    <div>
-                      <span className="text-zinc-500 text-[10px] block">COUNTERPARTY</span>
-                      <span className="text-zinc-200 font-semibold">{counterparty || 'Globex International Corp'}</span>
-                    </div>
-                    <div>
-                      <span className="text-zinc-500 text-[10px] block">PRIVACY BOUNDARY</span>
-                      <span className="text-emerald-400 font-bold">100% In-RAM (Zero Cloud)</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                    <span className="text-zinc-400">
-                      SHA-256 AIR-GAPPED HASH: <span className="text-cyan-300">{certificateHash || 'cf9acf7bbb77f93475585ed3ee96a33b6dd1642acd01287c9c9b56f3f91325fc'}</span>
-                    </span>
-                    <span className="text-emerald-400 flex items-center gap-1 font-semibold">
-                      <CheckCircle2 size={13} /> Untampered
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  <h5 className="text-xs font-bold text-white uppercase tracking-wider font-mono flex items-center gap-2 mb-3">
-                    <CheckCircle2 size={14} className="text-emerald-400" />
-                    <span>Four-Quadrant Forensic Audit Verification Checklist</span>
-                  </h5>
-
-                  {/* Dynamically distinguish between Sample Benchmark Deal and User-Uploaded Contract */}
-                  {Boolean((documentTitle && documentTitle.includes('Master Asset Purchase')) || (text && text.includes('Two Hundred Fifty Thousand'))) ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">1. Numerical & Words Parity</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
-                            RECONCILED
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Reconciled written text <strong className="text-amber-300">Two Hundred Fifty Thousand ($250,000)</strong> with numerical figure <strong className="text-rose-400">($205,000)</strong> in Section 4.1. Remediated clerical $45,000 shortfall in Attached Rider.
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">2. Section Cross-References</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
-                            RESTRUCTURED
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Resolved phantom references to <strong className="text-rose-400">Section 14.2</strong> (Termination Procedures) and <strong className="text-rose-400">Section 19.1</strong> (Indemnity Survival). Re-mapped to prevent contract voidability.
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">3. Exhibits & Disclosure Schedules</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">
-                            COMPLIANCE ALERT
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Flagged <strong className="text-cyan-300">Exhibit C (Disclosure Schedules)</strong> and <strong className="text-cyan-300">Schedule 1 (Key Personnel)</strong> as mandatory unattached exhibits required for signature closing binder.
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">4. Liability Cap Harmonization</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">
-                            CARVE-OUT ATTACHED
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Harmonized <strong className="text-emerald-300">$5,000,000 Indemnity</strong> against <strong className="text-amber-300">$50,000 Aggregate Cap</strong> via Delaware Express Carve-Out Rider (Section 12.2) to prevent indemnity nullification.
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">1. Word & Numerical Discrepancies</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
-                            AUDITED
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Identified <strong className="text-emerald-300">{auditResults?.stats?.additions || 0} additions</strong> and <strong className="text-rose-400">{auditResults?.stats?.deletions || 0} deletions</strong> across document. Text alignment: <strong className="text-cyan-300">{auditResults?.stats?.similarity || 100}%</strong>.
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">2. Section & Cross-References</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
-                            VERIFIED
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Audited cited section cross-references and internal article cross-clauses. All structural definitions mapped in local RAM.
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">3. Exhibits & Closing Schedules</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">
-                            CHECKED
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Scanned document body for referenced appendices, disclosure schedules, and execution attachments for signature closing completeness.
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between font-bold">
-                          <span className="text-white">4. Liability & Risk Harmonization</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">
-                            IN-RAM VERIFIED
-                          </span>
-                        </div>
-                        <p className="text-zinc-400 text-[11px] leading-relaxed">
-                          Forensic scan for unhedged liability caps, one-way indemnities, and governing law conflicts completed 100% locally with zero cloud telemetry.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-4 rounded-xl bg-black/60 border border-zinc-800 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-zinc-400 flex items-center gap-1.5 font-bold">
-                      <FileText size={13} className="text-emerald-400" />
-                      <span>ATTACHED EXECUTION REVISION RIDER (AMENDMENT SCHEDULE)</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const rider = `SECTION 12.2 (EXPRESS CARVE-OUT RIDER): Notwithstanding Section 12.1 or any other limitation of liability herein, all indemnification obligations set forth under Section 8.1, breaches of confidentiality under Section 5.1, and third-party intellectual property claims shall be expressly excluded from the aggregate liability ceiling and shall remain capped only by the statutory policy maximum ($5,000,000). Section 4.1 Purchase Price is affirmed as Two Hundred Fifty Thousand Dollars ($250,000).`;
-                        navigator.clipboard.writeText(rider);
-                        setCertCopiedToast(true);
-                        setTimeout(() => setCertCopiedToast(false), 2500);
-                      }}
-                      className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
-                    >
-                      {certCopiedToast ? 'Copied to Clipboard!' : 'Copy Rider Text'}
-                    </button>
-                  </div>
-                  <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-zinc-300 selection:bg-emerald-500 selection:text-black">
-{`SECTION 12.2 (EXPRESS CARVE-OUT RIDER): Notwithstanding Section 12.1 or any other limitation of liability herein, all indemnification obligations set forth under Section 8.1, breaches of confidentiality under Section 5.1, and third-party intellectual property claims shall be expressly excluded from the aggregate liability ceiling and shall remain capped only by the statutory policy maximum ($5,000,000). Section 4.1 Purchase Price is affirmed as Two Hundred Fifty Thousand Dollars ($250,000).`}
-                  </pre>
-                </div>
-
-                <div className="p-4 rounded-lg bg-[#111115] border border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full border border-emerald-500/40 bg-emerald-500/[0.06] flex items-center justify-center text-emerald-400 font-semibold text-[10px] font-mono">
-                      SEAL
-                    </div>
-                    <div>
-                      <div className="text-xs font-medium text-zinc-100">Air-Gapped Forensic Audit Seal</div>
-                      <div className="text-[11px] text-zinc-500 font-mono">
-                        ABA Model Rule 1.6 Privileged Work Product · Zero Cloud Transmission
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] font-mono text-zinc-500 block">VERDICT</span>
-                    <span className="text-xs font-medium text-emerald-400 uppercase tracking-wider">
-                      CERTIFIED FOR COUNSEL EXECUTION
-                    </span>
-                  </div>
-                </div>
-
-              </div>
-
-              <div className="px-6 py-4 bg-[#040C12] border-t border-emerald-500/30 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
-                  <Lock size={13} className="text-emerald-400" />
-                  <span>Attach to closing binder or client transmittal memo</span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="flex items-center gap-2 text-xs text-zinc-300 font-sans cursor-pointer select-none bg-zinc-900/60 border border-zinc-700/60 px-3 py-1.5 rounded-lg">
-                    <input 
-                      type="checkbox" 
-                      checked={includeCertStamp} 
-                      onChange={(e) => setIncludeCertStamp(e.target.checked)} 
-                      className="rounded border-zinc-700 bg-zinc-950 text-emerald-500 focus:ring-emerald-500/20 w-3.5 h-3.5 cursor-pointer"
-                    />
-                    <span>Include Verification Ink Seal</span>
-                  </label>
-
-                  <button
-                    onClick={() => {
-                      downloadDiligenceCertificatePDF(auditResults || {}, {
-                        contractTitle: documentTitle?.trim() || (isDemo ? 'Master Asset Purchase & Services Agreement' : 'Commercial Contract Agreement'),
-                        clientName: clientParty?.trim() || 'Retained Client Counsel',
-                        counterpartyName: counterparty?.trim() || 'Disclosed Counterparty',
-                        certificateHash: certificateHash,
-                        certificateDate: certificateDate,
-                        customFileUploaded: !isDemo && documentTitle !== 'Master Asset Purchase & Services Agreement',
-                        includeSeal: includeCertStamp
-                      });
-                    }}
-                    className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer border-t border-white/20 active:scale-[0.98]"
-                  >
-                    <Download size={14} className="stroke-[2.5]" />
-                    <span>Save Official PDF Certificate / Memo</span>
-                  </button>
-
-                  <button
-                    onClick={handleDownloadWordRider}
-                    className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200 transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <FileDown size={14} className="text-cyan-400" />
-                    <span>Download Word .docx</span>
-                  </button>
-
-                  <button
-                    onClick={() => setShowCertificateModal(false)}
-                    className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 transition-colors cursor-pointer"
-                  >
-                    Close Preview
-                  </button>
-                </div>
-              </div>
-
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* PRE-SIGNING DILIGENCE & INTEGRITY CERTIFICATE MODAL */}
+      <DiligenceCertificateModal
+        isOpen={showCertificateModal}
+        onClose={() => setShowCertificateModal(false)}
+        auditResults={auditResults}
+        documentTitle={documentTitle || 'Commercial Contract Agreement'}
+        clientParty={clientParty}
+        counterparty={counterparty}
+        certificateHash={certificateHash}
+        certificateDate={certificateDate}
+        includeCertStamp={includeCertStamp}
+        onToggleCertStamp={setIncludeCertStamp}
+        onDownloadPDF={() => {
+          downloadDiligenceCertificatePDF(auditResults || {}, {
+            contractTitle: documentTitle?.trim() || 'Commercial Contract Agreement',
+            clientName: clientParty?.trim() || 'Retained Client Counsel',
+            counterpartyName: counterparty?.trim() || 'Disclosed Counterparty',
+            certificateHash: certificateHash,
+            certificateDate: certificateDate,
+            customFileUploaded: !isDemo && documentTitle !== 'Master Asset Purchase & Services Agreement',
+            includeSeal: includeCertStamp
+          });
+        }}
+        onDownloadWordRider={handleDownloadWordRider}
+      />
 
     </div>
   );

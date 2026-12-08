@@ -32,17 +32,20 @@ export default function LicensePlanModal({ isOpen, onClose, onSelectPlan }) {
         transition={{ duration: 0.16, ease: 'easeOut' }}
         className="relative w-full max-w-2xl bg-[#09090B] border border-white/[0.08] rounded-xl shadow-2xl overflow-hidden z-10 my-auto"
       >
+        {/* Subtle top emerald hairline */}
+        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-emerald-500/70 to-transparent" />
+
         {/* Header */}
         <div className="px-6 py-5 bg-[#111115] border-b border-white/[0.06] flex items-start justify-between gap-4">
           <div>
-            <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-500 block mb-1">
-              Institutional Perpetual Licensing
+            <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-emerald-400 block mb-1">
+              One-Time Perpetual Ownership
             </span>
-            <h3 className="text-lg font-semibold text-zinc-100 tracking-tight">
-              Choose Your Workstation Tier
+            <h3 className="text-xl font-serif font-normal text-white tracking-tight">
+              Choose Your Workstation License
             </h3>
             <p className="text-xs text-zinc-400 mt-1 max-w-lg leading-relaxed">
-              One-time lifetime key with air-gapped local RAM execution. No recurring SaaS subscriptions.
+              Own locally forever with zero cloud uploads and zero recurring SaaS seat fees.
             </p>
           </div>
           <button
@@ -69,9 +72,9 @@ export default function LicensePlanModal({ isOpen, onClose, onSelectPlan }) {
                 </span>
               </div>
 
-              <h4 className="text-sm font-semibold text-zinc-100">Solo Practitioner</h4>
+              <h4 className="text-sm font-semibold text-zinc-100">Solo Counsel</h4>
               <p className="text-[11px] text-zinc-500 mt-0.5">
-                Individual attorneys & boutique transactional counsel
+                Solo practitioners, General Counsel &amp; independent advisors
               </p>
 
               <div className="flex items-baseline gap-1.5 mt-3.5 mb-4">
@@ -154,11 +157,11 @@ export default function LicensePlanModal({ isOpen, onClose, onSelectPlan }) {
                 </div>
                 <div className="flex items-start gap-2 text-zinc-300">
                   <Check size={13} className="text-emerald-400 shrink-0 mt-0.5" />
-                  <span>AmLaw 100 Template Vault + Word Export</span>
+                  <span>12 Official U.S. Templates + Word (.docx) Export</span>
                 </div>
                 <div className="flex items-start gap-2 text-zinc-300">
                   <Check size={13} className="text-emerald-400 shrink-0 mt-0.5" />
-                  <span>Priority Institutional Support</span>
+                  <span>Direct Founder &amp; Licensing Support</span>
                 </div>
               </div>
             </div>

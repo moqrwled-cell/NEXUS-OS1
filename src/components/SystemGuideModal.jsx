@@ -1,10 +1,54 @@
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  X, ShieldCheck, FileCheck, Search, Sparkles,
-  EyeOff, Layers, BookOpen, Database, ArrowRight,
-  CheckCircle2, Scale, Lock, Download, ShieldAlert
+  X,
+  ShieldCheck,
+  FileCheck,
+  Search,
+  Sparkles,
+  EyeOff,
+  Layers,
+  BookOpen,
+  Database,
+  ArrowRight,
+  CheckCircle2,
+  Scale,
+  Lock,
+  AlertTriangle,
+  Play,
+  RotateCcw
 } from 'lucide-react';
+
+const GUIDE_MODULES = [
+  { id: 'analyzer', label: 'Audit & Diff', short: '4 Engines', icon: ShieldCheck },
+  { id: 'liability', label: 'Liability Matrix', short: '7 Vectors', icon: Scale },
+  { id: 'redact', label: 'PII Redactor', short: 'Rule 5.2', icon: EyeOff },
+  { id: 'bates', label: 'Bates Stamping', short: 'Discovery', icon: Layers },
+  { id: 'templates', label: 'Templates & Vault', short: '12 Models', icon: BookOpen }
+];
+
+const STATE_RIDER_PREVIEWS = {
+  CA: {
+    title: 'California Statutory Rider',
+    citation: 'Cal. Civ. Code § 1671 · Cal. Bus. & Prof. § 16600',
+    clause: 'R.1 Liquidated Damages & Non-Compete Savings. Liquidated damages comply with Cal. Civ. Code § 1671; any post-employment restraint void under § 16600 is severed automatically.'
+  },
+  DE: {
+    title: 'Delaware Corporate Standard',
+    citation: '6 Del. C. § 18-101 · DGCL · Court of Chancery',
+    clause: 'Exclusive forum lies in the Delaware Court of Chancery; indemnification carve-outs supersede aggregate liability ceilings.'
+  },
+  NY: {
+    title: 'New York Commercial Rider',
+    citation: 'N.Y. Gen. Oblig. Law § 5-1401 · § 5-701',
+    clause: 'Enforceable New York choice-of-law for commercial transactions exceeding $250,000 without conflict-of-laws reference.'
+  },
+  TX: {
+    title: 'Texas Statutory Addendum',
+    citation: 'Tex. Bus. & Com. Code § 15.50 · § 26.01',
+    clause: 'Includes Texas statutory property notice, express negligence rule compliance, and mutual jury waiver.'
+  }
+};
 
 export default function SystemGuideModal({
   isOpen,
@@ -13,6 +57,21 @@ export default function SystemGuideModal({
   onSelectTab,
   onLaunchTool
 }) {
+  const [localTab, setLocalTab] = useState(activeTab === 'history' ? 'templates' : activeTab);
+  // Interactive mini-sandbox states
+  const [auditSimulated, setAuditSimulated] = useState(false);
+  const [liabilityFixed, setLiabilityFixed] = useState(false);
+  const [maskStyle, setMaskStyle] = useState('block'); // 'block' | 'label' | 'asterisk'
+  const [batesPrefix, setBatesPrefix] = useState('EX-');
+  const [batesStart, setBatesStart] = useState('0001');
+  const [previewStateCode, setPreviewStateCode] = useState('CA');
+
+  useEffect(() => {
+    if (isOpen && activeTab) {
+      setLocalTab(activeTab === 'history' ? 'templates' : activeTab);
+    }
+  }, [isOpen, activeTab]);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -25,43 +84,63 @@ export default function SystemGuideModal({
 
   if (!isOpen) return null;
 
-  const tabs = [
-    { id: 'analyzer', label: 'Fact-Checking Engine', icon: ShieldCheck, badge: '4 Engines' },
-    { id: 'redact', label: 'PII Redactor', icon: EyeOff, badge: 'Zero-Cloud' },
-    { id: 'bates', label: 'Bates Stamping', icon: Layers, badge: 'Discovery' },
-    { id: 'templates', label: 'Template Vault', icon: BookOpen, badge: 'AmLaw 100' },
-    { id: 'history', label: 'Audit Vault', icon: Database, badge: 'Local DB' },
-  ];
+  const selectModule = (id) => {
+    setLocalTab(id);
+    if (onSelectTab) {
+      onSelectTab(id === 'liability' ? 'analyzer' : id);
+    }
+  };
+
+  const launchCurrent = () => {
+    if (!onLaunchTool) {
+      onClose();
+      return;
+    }
+    if (localTab === 'liability') {
+      onLaunchTool('analyzer', 'liability');
+    } else if (localTab === 'analyzer') {
+      onLaunchTool('analyzer', 'single');
+    } else {
+      onLaunchTool(localTab);
+    }
+  };
+
+  const maskedSsn = maskStyle === 'block' ? '███████████' : maskStyle === 'label' ? '[REDACTED-SSN]' : '***-**-6789';
+  const maskedAcct = maskStyle === 'block' ? '██████████████' : maskStyle === 'label' ? '[REDACTED-BANK]' : '****-****-5502';
+  const maskedEmail = maskStyle === 'block' ? '██████████████████████' : maskStyle === 'label' ? '[REDACTED-EMAIL]' : 'j***@vancestrustee.com';
+  const stateRider = STATE_RIDER_PREVIEWS[previewStateCode];
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/82 backdrop-blur-md overflow-y-auto">
         <div className="fixed inset-0" onClick={onClose} />
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.97, y: 8 }}
+          initial={{ opacity: 0, scale: 0.97, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.97, y: 8 }}
+          exit={{ opacity: 0, scale: 0.97, y: 10 }}
           transition={{ duration: 0.16, ease: 'easeOut' }}
-          className="relative w-full max-w-4xl max-h-[88vh] bg-[#09090B] border border-white/[0.08] rounded-xl shadow-2xl flex flex-col overflow-hidden z-10"
+          className="relative w-full max-w-4xl max-h-[90vh] bg-[#09090B] border border-white/[0.1] rounded-2xl shadow-[0_28px_90px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden z-10 font-sans text-zinc-200"
         >
+          <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-emerald-500/70 to-transparent shrink-0" />
+
           {/* Header */}
           <div className="px-6 py-4 bg-[#111115] border-b border-white/[0.06] flex items-center justify-between gap-4 shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[#18181B] border border-white/[0.08] flex items-center justify-center text-emerald-400 shrink-0">
-                <ShieldCheck size={18} />
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
+                <Sparkles size={18} />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-semibold text-zinc-100 tracking-tight">
-                    ContractGuard Operator Guide
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-serif font-normal text-white tracking-tight">
+                    Interactive Workstation Guide
                   </h3>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-zinc-400 border border-white/[0.08]">
-                    v2.4
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                    Live Mini-Sandbox
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  Deterministic legal verification, zero-cloud confidentiality, and practitioner workflows
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Click through interactive simulations below to master every ContractGuard workflow in 60 seconds
                 </p>
               </div>
             </div>
@@ -69,360 +148,430 @@ export default function SystemGuideModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-7 h-7 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] flex items-center justify-center transition-colors cursor-pointer"
               title="Close guide (Esc)"
             >
-              <X size={15} />
+              <X size={16} />
             </button>
           </div>
 
-          {/* Minimalist Underline Navigation Tabs */}
-          <div className="px-6 bg-[#0C0C0F] border-b border-white/[0.06] flex items-center gap-5 overflow-x-auto custom-scrollbar shrink-0">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => onSelectTab && onSelectTab(tab.id)}
-                  className={`flex items-center gap-2 py-3 text-xs font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                    isActive
-                      ? 'border-emerald-500 text-zinc-100'
-                      : 'border-transparent text-zinc-500 hover:text-zinc-300'
-                  }`}
-                >
-                  <Icon size={13} className={isActive ? 'text-emerald-400' : 'text-zinc-500'} />
-                  <span>{tab.label}</span>
-                  <span className={`text-[10px] font-mono ${isActive ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                    {tab.badge}
-                  </span>
-                </button>
-              );
-            })}
+          {/* Interactive Module Stepper */}
+          <div className="px-4 sm:px-6 py-3 bg-[#0C0C0F] border-b border-white/[0.06] shrink-0">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              {GUIDE_MODULES.map((mod, idx) => {
+                const Icon = mod.icon;
+                const isActive = localTab === mod.id;
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    onClick={() => selectModule(mod.id)}
+                    className={`px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#15151A] border-emerald-500/45 text-white'
+                        : 'bg-[#111115] border-white/[0.06] hover:border-white/[0.14] text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className={`font-mono text-[10px] tabular-nums ${isActive ? 'text-emerald-400' : 'text-zinc-600'}`}>
+                        0{idx + 1}
+                      </span>
+                      <Icon size={12} className={isActive ? 'text-emerald-400' : 'text-zinc-500'} />
+                    </div>
+                    <div className="text-[11.5px] font-medium truncate">{mod.label}</div>
+                    <div className="text-[10px] font-mono text-zinc-500 truncate">{mod.short}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Tab Content Body */}
-          <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-5 bg-[#09090B]">
-            {/* TAB 1: Fact-Checking Engine */}
-            {activeTab === 'analyzer' && (
-              <div className="space-y-5">
-                <div className="p-4 rounded-lg bg-[#111115] border border-white/[0.08] border-l-2 border-l-emerald-500/70 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
-                      Deterministic Mathematical Forensics
+          {/* Interactive Body */}
+          <div className="p-5 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-5 bg-[#09090B]">
+            {/* MODULE 1: AUDIT & REDLINE DIFF */}
+            {localTab === 'analyzer' && (
+              <div className="space-y-4">
+                {/* 3-Step Visual Workflow */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+                  <div className="p-3.5 rounded-xl bg-[#111115] border border-white/[0.08]">
+                    <span className="font-mono text-[10px] text-emerald-400">STEP 01</span>
+                    <div className="font-semibold text-zinc-100 mt-1">Drop Word or PDF Draft</div>
+                    <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                      Upload any <span className="font-mono text-zinc-300">.docx</span>, <span className="font-mono text-zinc-300">.pdf</span>, or paste text directly into local RAM.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#111115] border border-white/[0.08]">
+                    <span className="font-mono text-[10px] text-emerald-400">STEP 02</span>
+                    <div className="font-semibold text-zinc-100 mt-1">Run Deterministic AST Audit</div>
+                    <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                      Catches broken section links, missing exhibits, undefined terms, and UCC § 3-114 dollar typos.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#111115] border border-white/[0.08]">
+                    <span className="font-mono text-[10px] text-emerald-400">STEP 03</span>
+                    <div className="font-semibold text-zinc-100 mt-1">Export Rider or Compare Diff</div>
+                    <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                      Export a Word (.docx) Amendment Rider or switch to Redline Diff to catch unmarked counterparty edits.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Live Interactive Audit Simulation */}
+                <div className="rounded-xl bg-[#111115] border border-white/[0.1] overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#15151A] border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-zinc-300 flex items-center gap-2">
+                      <FileCheck size={13} className="text-emerald-400" />
+                      Interactive Try-It: Sample Clause Inspection
                     </span>
-                    <span className="text-[10px] font-mono text-zinc-400">
-                      ABA Model Rule 1.6 Privileged
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAuditSimulated((prev) => !prev)}
+                      className={`px-3 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        auditSimulated
+                          ? 'bg-[#1D1F27] text-zinc-200 border border-white/[0.1]'
+                          : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      }`}
+                    >
+                      {auditSimulated ? <RotateCcw size={11} /> : <Play size={11} className="fill-current" />}
+                      <span>{auditSimulated ? 'Reset Clause' : 'Simulate AST Scan'}</span>
+                    </button>
                   </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Executes Abstract Syntax Tree (AST) parsing, cross-reference graphing, and deterministic statutory rule validation across 4 verification modes in local browser RAM — zero cloud calls and zero AI hallucinations.
-                  </p>
-                </div>
 
-                <div>
-                  <h4 className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-3">
-                    Verification Modes
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] hover:border-white/[0.15] flex flex-col justify-between transition-colors">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <FileCheck size={14} className="text-emerald-400" />
-                          <span className="text-[10px] font-mono text-zinc-500">AST</span>
-                        </div>
-                        <h5 className="text-xs font-semibold text-zinc-100">Single Draft Audit</h5>
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
-                          Flags broken cross-references, missing exhibits, undefined capitalized terms, and numerical contradictions.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onLaunchTool && onLaunchTool('analyzer', 'single')}
-                        className="mt-3 w-full py-1.5 rounded-md bg-[#18181B] hover:bg-zinc-800 border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                      >
-                        Open Single Audit <ArrowRight size={11} className="text-zinc-400" />
-                      </button>
-                    </div>
+                  <div className="p-4 space-y-3 bg-[#09090B]">
+                    <p className="text-[13px] font-legal text-zinc-200 leading-relaxed p-3.5 rounded-lg bg-[#111115] border border-white/[0.06]">
+                      “4.1 Purchase Price. Buyer shall pay{' '}
+                      <span className={auditSimulated ? 'bg-amber-500/20 text-amber-200 border-b border-amber-400 px-1 rounded-sm font-medium' : ''}>
+                        Two Hundred Fifty Thousand Dollars ($205,000)
+                      </span>{' '}
+                      at Closing pursuant to{' '}
+                      <span className={auditSimulated ? 'bg-rose-500/20 text-rose-300 border-b border-rose-400 px-1 rounded-sm font-medium' : ''}>
+                        Section 14.8
+                      </span>{' '}
+                      and deliver the schedules listed in{' '}
+                      <span className={auditSimulated ? 'bg-rose-500/20 text-rose-300 border-b border-rose-400 px-1 rounded-sm font-medium' : ''}>
+                        Exhibit C
+                      </span>.”
+                    </p>
 
-                    <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] hover:border-white/[0.15] flex flex-col justify-between transition-colors">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Search size={14} className="text-sky-400" />
-                          <span className="text-[10px] font-mono text-zinc-500">Myers</span>
+                    {auditSimulated ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+                        <div className="p-3 rounded-lg bg-amber-500/[0.06] border border-amber-500/25">
+                          <div className="font-mono text-amber-400 font-semibold">UCC § 3-114 MISMATCH</div>
+                          <div className="text-zinc-300 mt-1">$45,000 discrepancy: words ($250k) govern over figures ($205k).</div>
                         </div>
-                        <h5 className="text-xs font-semibold text-zinc-100">Redline Diff Mode</h5>
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
-                          Compares baseline vs. counterparty drafts word-by-word, isolating stealth edits and shifted covenants.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onLaunchTool && onLaunchTool('analyzer', 'comparative')}
-                        className="mt-3 w-full py-1.5 rounded-md bg-[#18181B] hover:bg-zinc-800 border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                      >
-                        Open Redline Diff <ArrowRight size={11} className="text-zinc-400" />
-                      </button>
-                    </div>
-
-                    <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] hover:border-white/[0.15] flex flex-col justify-between transition-colors">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Sparkles size={14} className="text-emerald-400" />
-                          <span className="text-[10px] font-mono text-zinc-500">Deed</span>
+                        <div className="p-3 rounded-lg bg-rose-500/[0.06] border border-rose-500/25">
+                          <div className="font-mono text-rose-400 font-semibold">BROKEN CROSS-REF</div>
+                          <div className="text-zinc-300 mt-1">Section 14.8 does not exist in this agreement tree.</div>
                         </div>
-                        <h5 className="text-xs font-semibold text-zinc-100">Linguistic Proofreader</h5>
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
-                          Resolves archaic legalisms, inconsistent numbering, and drafting ambiguities without altering substantive rights.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onLaunchTool && onLaunchTool('analyzer', 'harmonizer')}
-                        className="mt-3 w-full py-1.5 rounded-md bg-[#18181B] hover:bg-zinc-800 border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                      >
-                        Open Proofreader <ArrowRight size={11} className="text-zinc-400" />
-                      </button>
-                    </div>
-
-                    <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] hover:border-white/[0.15] flex flex-col justify-between transition-colors">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <ShieldAlert size={14} className="text-amber-400" />
-                          <span className="text-[10px] font-mono text-zinc-500">Matrix</span>
+                        <div className="p-3 rounded-lg bg-rose-500/[0.06] border border-rose-500/25">
+                          <div className="font-mono text-rose-400 font-semibold">MISSING EXHIBIT</div>
+                          <div className="text-zinc-300 mt-1">Exhibit C is incorporated by reference but omitted.</div>
                         </div>
-                        <h5 className="text-xs font-semibold text-zinc-100">Liability Reconciler</h5>
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
-                          Audits 7 interlocking liability vectors for gutted indemnities, super-cap omissions, and sole-remedy traps.
-                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onLaunchTool && onLaunchTool('analyzer', 'liability')}
-                        className="mt-3 w-full py-1.5 rounded-md bg-[#18181B] hover:bg-zinc-800 border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                      >
-                        Open Reconciler <ArrowRight size={11} className="text-zinc-400" />
-                      </button>
-                    </div>
+                    ) : (
+                      <div className="text-[11px] font-mono text-zinc-500 flex items-center gap-2">
+                        <Search size={12} className="text-emerald-400" />
+                        <span>Click &ldquo;Simulate AST Scan&rdquo; above to see all 3 hidden defects flag deterministically.</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div>
-                  <h4 className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2.5">
-                    Practitioner Workflow
-                  </h4>
-                  <div className="divide-y divide-white/[0.06] rounded-lg bg-[#111115] border border-white/[0.08]">
-                    <div className="p-3 flex items-start gap-3">
-                      <span className="text-[11px] font-mono text-zinc-500 tabular-nums mt-0.5">01</span>
-                      <div>
-                        <p className="text-xs font-medium text-zinc-200">Load or Paste Draft</p>
-                        <p className="text-[11px] text-zinc-400 mt-0.5">
-                          Upload .docx, .pdf, or .txt directly into browser RAM, or load an institutional benchmark case.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="p-3 flex items-start gap-3">
-                      <span className="text-[11px] font-mono text-zinc-500 tabular-nums mt-0.5">02</span>
-                      <div>
-                        <p className="text-xs font-medium text-zinc-200">Run Deterministic Audit</p>
-                        <p className="text-[11px] text-zinc-400 mt-0.5">
-                          Review structural errors, undefined terms, financial mismatches, and liability interlocks across unified tabs.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="p-3 flex items-start gap-3">
-                      <span className="text-[11px] font-mono text-zinc-500 tabular-nums mt-0.5">03</span>
-                      <div>
-                        <p className="text-xs font-medium text-zinc-200">Export Amendment Rider or Redline</p>
-                        <p className="text-[11px] text-zinc-400 mt-0.5">
-                          Generate a court-ready Pre-Signing Rider (.docx), Forensic Certificate, or copy counter-language directly.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-3.5 py-2.5 rounded-lg bg-[#111115] border border-white/[0.06] text-[11px] text-zinc-500 flex items-center gap-2">
-                  <Scale size={14} className="text-emerald-400 shrink-0" />
-                  <span>Governing Doctrines: DGCL § 106 · Uniform Commercial Code § 2-201 · Restatement (Second) of Contracts § 33.</span>
+                {/* Quick Launch Cards for the 4 Analyzer Sub-Modes */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  {[
+                    { mode: 'single', title: 'Single Draft Audit', desc: 'AST + UCC + Exhibits' },
+                    { mode: 'comparative', title: 'Redline Diff', desc: 'Myers Word-by-Word' },
+                    { mode: 'harmonizer', title: 'Deed Proofreader', desc: '100% Anchor Lock' },
+                    { mode: 'liability', title: 'Liability Matrix', desc: '7 Interlock Vectors' }
+                  ].map((item) => (
+                    <button
+                      key={item.mode}
+                      type="button"
+                      onClick={() => onLaunchTool && onLaunchTool('analyzer', item.mode)}
+                      className="p-3 rounded-lg bg-[#111115] hover:bg-[#15151A] border border-white/[0.08] hover:border-emerald-500/35 text-left transition-colors cursor-pointer"
+                    >
+                      <div className="font-semibold text-zinc-100 text-[11.5px]">{item.title}</div>
+                      <div className="text-[10px] font-mono text-zinc-500 mt-0.5">{item.desc}</div>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
 
-            {/* TAB 2: Smart PII Redactor */}
-            {activeTab === 'redact' && (
-              <div className="space-y-5">
-                <div className="p-4 rounded-lg bg-[#111115] border border-white/[0.08] border-l-2 border-l-emerald-500/70 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
-                      Client-Side Identity & Financial Sanitizer
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-400">Fed. R. Civ. P. 5.2</span>
+            {/* MODULE 2: LIABILITY & INDEMNITY MATRIX */}
+            {localTab === 'liability' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-[#111115] border border-white/[0.08] border-l-2 border-l-emerald-500">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+                    Interlocking Risk Reconciler (7 Commercial Vectors)
                   </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Compliant with Federal Rule of Civil Procedure 5.2 privacy mandates. Masks SSNs, EINs, routing numbers, credit cards, and custom codenames in local browser RAM prior to court filing or disclosure.
+                  <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
+                    Cross-examines your Indemnification, Aggregate Liability Cap, Consequential Damages Waiver, Sole Remedy, and Insurance Minimums to catch silent conflicts—then drafts a Delaware carve-out rider in one click.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] space-y-1.5">
-                    <h5 className="text-xs font-semibold text-zinc-100 flex items-center gap-2">
-                      <CheckCircle2 size={13} className="text-emerald-400" /> Pattern Detectors
-                    </h5>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Toggle structural matchers for Social Security Numbers, Employer IDs, bank accounts, card numbers, phone lines, and IP addresses.
-                    </p>
+                <div className="rounded-xl bg-[#111115] border border-white/[0.1] overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#15151A] border-b border-white/[0.06] flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-zinc-300">
+                      Interactive Try-It: Cap vs. Indemnity Interlock
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLiabilityFixed((prev) => !prev)}
+                      className={`px-3 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        liabilityFixed
+                          ? 'bg-[#1D1F27] text-zinc-200 border border-white/[0.1]'
+                          : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      }`}
+                    >
+                      {liabilityFixed ? <RotateCcw size={11} /> : <Sparkles size={11} />}
+                      <span>{liabilityFixed ? 'Show Gutted Trap' : 'Insert Carve-Out Rider'}</span>
+                    </button>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] space-y-1.5">
-                    <h5 className="text-xs font-semibold text-zinc-100 flex items-center gap-2">
-                      <CheckCircle2 size={13} className="text-sky-400" /> Custom Entity Scrubbing
-                    </h5>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Define client names, transaction codenames, or subsidiary entities to scrub proprietary strings across entire exhibits.
-                    </p>
-                  </div>
-                </div>
+                  <div className="p-4 bg-[#09090B] space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.06]">
+                        <div className="text-[10px] font-mono text-zinc-500 mb-1">SECTION 8 · IP INDEMNITY</div>
+                        <p className="font-legal text-zinc-200 text-[12.5px]">
+                          “Vendor shall indemnify and defend Client up to <span className="text-emerald-400 font-semibold">$5,000,000</span> for third-party IP claims.”
+                        </p>
+                      </div>
+                      <div className={`p-3.5 rounded-lg border transition-colors ${
+                        liabilityFixed ? 'bg-emerald-500/[0.05] border-emerald-500/30' : 'bg-rose-500/[0.05] border-rose-500/25'
+                      }`}>
+                        <div className="text-[10px] font-mono text-zinc-400 mb-1">SECTION 12 · AGGREGATE CAP</div>
+                        <p className="font-legal text-zinc-200 text-[12.5px]">
+                          {liabilityFixed ? (
+                            <>“<span className="text-emerald-300 font-medium">Except for indemnification under Section 8</span>, aggregate liability shall not exceed $50,000.”</>
+                          ) : (
+                            <>“In no event shall Vendor&apos;s total aggregate liability under this Agreement exceed <span className="text-rose-400 font-semibold">$50,000</span>.”</>
+                          )}
+                        </p>
+                      </div>
+                    </div>
 
-                <div>
-                  <h4 className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2.5">
-                    Masking Styles
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-                    <div className="p-3 rounded-lg bg-[#111115] border border-white/[0.08]">
-                      <p className="font-medium text-zinc-200">Solid Block</p>
-                      <p className="text-[11px] text-zinc-400 mt-1 font-mono">John Doe (██████████)</p>
-                      <p className="text-[10px] text-zinc-500 mt-1">Court discovery filings</p>
-                    </div>
-                    <div className="p-3 rounded-lg bg-[#111115] border border-white/[0.08]">
-                      <p className="font-medium text-zinc-200">Semantic Tag</p>
-                      <p className="text-[11px] text-zinc-400 mt-1 font-mono">[REDACTED: SSN]</p>
-                      <p className="text-[10px] text-zinc-500 mt-1">Internal counsel review</p>
-                    </div>
-                    <div className="p-3 rounded-lg bg-[#111115] border border-white/[0.08]">
-                      <p className="font-medium text-zinc-200">Asterisk Mask</p>
-                      <p className="text-[11px] text-zinc-400 mt-1 font-mono">***-**-1234</p>
-                      <p className="text-[10px] text-zinc-500 mt-1">Partial verification display</p>
+                    <div className={`p-3 rounded-lg border flex items-center justify-between gap-3 text-xs font-mono ${
+                      liabilityFixed
+                        ? 'bg-emerald-500/[0.06] border-emerald-500/30 text-emerald-300'
+                        : 'bg-rose-500/[0.06] border-rose-500/30 text-rose-300'
+                    }`}>
+                      <span className="flex items-center gap-2">
+                        {liabilityFixed ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+                        <span>
+                          {liabilityFixed
+                            ? 'AIRTIGHT (100/100) · Full $5,000,000 IP indemnity preserved.'
+                            : 'CRITICAL LEAK (18/100) · Blank $50k cap silently guts $4.95M of indemnity.'}
+                        </span>
+                      </span>
                     </div>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* TAB 3: Bates Stamping */}
-            {activeTab === 'bates' && (
-              <div className="space-y-5">
-                <div className="p-4 rounded-lg bg-[#111115] border border-white/[0.08] border-l-2 border-l-sky-500/70 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
-                      Native pdf-lib Production Stamping
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-400">Evidentiary Standard</span>
+            {/* MODULE 3: SMART PII REDACTOR */}
+            {localTab === 'redact' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-[#111115] border border-white/[0.08] border-l-2 border-l-emerald-500">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+                    Fed. R. Civ. P. 5.2 Client-Side Redaction
                   </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Sequentially stamps and binds multi-PDF discovery productions inside local browser memory. Unfiled client evidence never touches third-party cloud converters.
+                  <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
+                    Scrubs SSNs, EINs, bank routing numbers, credit cards, IPs, emails, and custom client codenames directly in RAM and outputs a flattened, black-ink redacted PDF with zero hidden text layers.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] space-y-1.5">
-                    <h5 className="text-xs font-semibold text-zinc-100">Party Prefixes</h5>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Set custom docket prefixes such as PLTF-, DEF-, EX-, or confidential designations.
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] space-y-1.5">
-                    <h5 className="text-xs font-semibold text-zinc-100">Zero Padding</h5>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Configure 4-digit (0001) through 8-digit sequence padding for structured trial binders.
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] space-y-1.5">
-                    <h5 className="text-xs font-semibold text-zinc-100">Contrast Backing</h5>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Draws an opaque white backing pill beneath every stamp so numbers remain legible on dark scans.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 4: Legal Templates Vault */}
-            {activeTab === 'templates' && (
-              <div className="space-y-5">
-                <div className="p-4 rounded-lg bg-[#111115] border border-white/[0.08] border-l-2 border-l-emerald-500/70 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
-                      AmLaw 100 Institutional Drafting Library
+                {/* Interactive Masking Style Playground */}
+                <div className="rounded-xl bg-[#111115] border border-white/[0.1] overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#15151A] border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-zinc-300">
+                      Interactive Try-It: Switch Masking Style Live
                     </span>
-                    <span className="text-[10px] font-mono text-zinc-400">Delaware & UCC</span>
+                    <div className="flex items-center gap-1.5">
+                      {[
+                        { id: 'block', label: 'Judicial Block' },
+                        { id: 'label', label: 'Semantic Tag' },
+                        { id: 'asterisk', label: 'Partial Mask' }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setMaskStyle(opt.id)}
+                          className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                            maskStyle === opt.id
+                              ? 'bg-emerald-600 text-white font-semibold'
+                              : 'bg-[#09090B] text-zinc-400 hover:text-zinc-200 border border-white/[0.08]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Structured transaction agreements aligned with Delaware corporate law, Uniform Commercial Code (UCC), and IRC § 1445 FIRPTA commercial standards.
-                  </p>
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] space-y-1.5">
-                    <h5 className="text-xs font-semibold text-zinc-100">Real Estate & Commercial Leases</h5>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Land Purchase & Sale Agreements with FIRPTA & environmental contingencies, plus Triple Net (NNN) leases with 50-state statutory riders.
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.08] space-y-1.5">
-                    <h5 className="text-xs font-semibold text-zinc-100">Corporate M&A & Technology</h5>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Delaware Asset Purchase Agreements (APA), Delaware LLC Operating Agreements (IRC § 704(b)), and Enterprise MSAs with present IP assignment (17 U.S.C. § 101).
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-lg bg-[#111115] border border-white/[0.06] text-xs text-zinc-400 flex items-start gap-2.5">
-                  <Download size={14} className="text-sky-400 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-medium text-zinc-200">Direct Audit Handoff: </span>
-                    <span>Compile deal parameters live, export to Word (.docx), or send directly into ContractGuard for forensic audit.</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 5: Audit Vault */}
-            {activeTab === 'history' && (
-              <div className="space-y-5">
-                <div className="p-4 rounded-lg bg-[#111115] border border-white/[0.08] border-l-2 border-l-sky-500/70 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
-                      Encrypted Local Sandbox Persistence
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-400">Zero Server Retention</span>
-                  </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Every audit report, redline comparison, and Bates production job persists inside your browser's local IndexedDB vault with zero cloud transmission.
-                  </p>
-                </div>
-
-                <div className="divide-y divide-white/[0.06] rounded-lg bg-[#111115] border border-white/[0.08]">
-                  <div className="p-3 flex items-start gap-3">
-                    <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-medium text-zinc-200">Instant Session Restoration</p>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
-                        Reopen past contract reviews to inspect redlines, review undefined terms, or export fresh counter-riders.
+                  <div className="p-4 bg-[#09090B] grid grid-cols-1 md:grid-cols-2 gap-3 text-[11.5px] font-mono">
+                    <div className="p-3.5 rounded-lg bg-[#111115] border border-white/[0.06] space-y-1.5">
+                      <div className="text-[10px] text-zinc-500 uppercase">Raw Discovery Exhibit</div>
+                      <p className="text-zinc-300 leading-relaxed">
+                        Escrow Account: <span className="text-rose-300">4421-9981-5502</span><br />
+                        Signatory SSN: <span className="text-rose-300">000-45-6789</span><br />
+                        Wire Contact: <span className="text-rose-300">jvance@vancestrustee.com</span>
+                      </p>
+                    </div>
+                    <div className="p-3.5 rounded-lg bg-[#111115] border border-emerald-500/25 space-y-1.5">
+                      <div className="text-[10px] text-emerald-400 uppercase">Sanitized In-RAM Output</div>
+                      <p className="text-zinc-200 leading-relaxed">
+                        Escrow Account: <span className="text-emerald-300 font-semibold">{maskedAcct}</span><br />
+                        Signatory SSN: <span className="text-emerald-300 font-semibold">{maskedSsn}</span><br />
+                        Wire Contact: <span className="text-emerald-300 font-semibold">{maskedEmail}</span>
                       </p>
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
 
-                  <div className="p-3 flex items-start gap-3">
-                    <CheckCircle2 size={14} className="text-rose-400 shrink-0 mt-0.5" />
+            {/* MODULE 4: BATES STAMPING */}
+            {localTab === 'bates' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-[#111115] border border-white/[0.08] border-l-2 border-l-emerald-500">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+                    Multi-PDF Discovery Binder &amp; Sequential Bates Engine
+                  </div>
+                  <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
+                    Merge and Bates-number multiple evidentiary PDFs inside browser memory using pdf-lib—complete with opaque white contrast backing pills and an exportable production manifest.
+                  </p>
+                </div>
+
+                {/* Interactive Bates Preview */}
+                <div className="rounded-xl bg-[#111115] border border-white/[0.1] p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                  <div className="md:col-span-6 space-y-3 text-xs">
                     <div>
-                      <p className="text-xs font-medium text-zinc-200">One-Click Client Data Purge</p>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
-                        Clear cached drafts and production logs from your machine immediately to satisfy matter-closing destruction policies.
-                      </p>
+                      <div className="text-[10px] font-mono uppercase text-zinc-500 mb-1.5">1. Pick Docket Prefix</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['EX-', 'PLTF-', 'DEF-', 'CONF-'].map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setBatesPrefix(p)}
+                            className={`px-2.5 py-1 rounded font-mono text-[11px] cursor-pointer transition-colors ${
+                              batesPrefix === p
+                                ? 'bg-emerald-600 text-white font-semibold'
+                                : 'bg-[#09090B] text-zinc-400 border border-white/[0.08] hover:text-zinc-200'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        ))}
+                      </div>
                     </div>
+
+                    <div>
+                      <div className="text-[10px] font-mono uppercase text-zinc-500 mb-1.5">2. Starting Sequence</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['0001', '0042', '000100'].map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setBatesStart(s)}
+                            className={`px-2.5 py-1 rounded font-mono text-[11px] cursor-pointer transition-colors ${
+                              batesStart === s
+                                ? 'bg-emerald-600 text-white font-semibold'
+                                : 'bg-[#09090B] text-zinc-400 border border-white/[0.08] hover:text-zinc-200'
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mini Paper Stamp Visual */}
+                  <div className="md:col-span-6">
+                    <div className="rounded-lg bg-[#FAF9F5] text-stone-900 p-4 border border-stone-300 shadow-lg relative min-h-[135px] flex flex-col justify-between font-legal">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-stone-600 border-b border-stone-300 pb-1">
+                          TRIAL EXHIBIT A — FINANCIAL LEDGER
+                        </div>
+                        <div className="mt-2 space-y-1.5">
+                          <div className="h-1.5 bg-stone-300 rounded w-5/6" />
+                          <div className="h-1.5 bg-stone-300 rounded w-4/6" />
+                          <div className="h-1.5 bg-stone-200 rounded w-3/4" />
+                        </div>
+                      </div>
+                      <div className="flex justify-end pt-3">
+                        <span className="px-2 py-0.5 bg-white border border-stone-900 font-mono text-[11px] font-bold tracking-wider text-black shadow-sm">
+                          {batesPrefix}{batesStart}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODULE 5: 12 TEMPLATES & LOCAL AUDIT VAULT */}
+            {localTab === 'templates' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="p-4 rounded-xl bg-[#111115] border border-white/[0.08] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-zinc-100">12 Official U.S. Templates</span>
+                      <span className="text-[10px] font-mono text-emerald-400">DOCX + PDF</span>
+                    </div>
+                    <p className="text-[11.5px] text-zinc-400 leading-relaxed">
+                      Land PSA, NNN Lease, Delaware APA &amp; LLC Operating Agreement, MSA, Mutual NDA (DTSA + AI Zero-Training), Executive Employment (409A + OWBPA), Promissory Note (UCC Art. 9), and Settlement Release.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#111115] border border-white/[0.08] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-zinc-100 flex items-center gap-1.5">
+                        <Database size={13} className="text-emerald-400" />
+                        <span>Local IndexedDB Audit Vault</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400">1-Click Purge</span>
+                    </div>
+                    <p className="text-[11.5px] text-zinc-400 leading-relaxed">
+                      Every audit saves locally on your own computer for instant reopening, and clears permanently in one click when a matter closes.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Interactive State Rider Selector */}
+                <div className="rounded-xl bg-[#111115] border border-white/[0.1] overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#15151A] border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-zinc-300">
+                      Interactive Try-It: Append State Statutory Rider
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {Object.keys(STATE_RIDER_PREVIEWS).map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => setPreviewStateCode(code)}
+                          className={`px-2.5 py-1 rounded font-mono text-[11px] cursor-pointer transition-colors ${
+                            previewStateCode === code
+                              ? 'bg-emerald-600 text-white font-semibold'
+                              : 'bg-[#09090B] text-zinc-400 border border-white/[0.08] hover:text-zinc-200'
+                          }`}
+                        >
+                          {code}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="p-4 bg-[#09090B] space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                      <span className="text-emerald-400 font-semibold">{stateRider.title}</span>
+                      <span className="text-zinc-500">{stateRider.citation}</span>
+                    </div>
+                    <p className="text-[12.5px] font-legal text-zinc-200 leading-relaxed">
+                      “{stateRider.clause}”
+                    </p>
                   </div>
                 </div>
               </div>
@@ -430,24 +579,18 @@ export default function SystemGuideModal({
           </div>
 
           {/* Footer Action */}
-          <div className="px-6 py-3.5 border-t border-white/[0.06] bg-[#0C0C0F] flex items-center justify-between gap-4 shrink-0">
+          <div className="px-6 py-3.5 border-t border-white/[0.06] bg-[#0C0C0F] flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-500">
               <Lock size={12} className="text-emerald-500" />
-              <span>100% In-Memory Sandbox · ABA Rule 1.6 Compliant</span>
+              <span>100% Local RAM Sandbox · Zero Cloud Transmission</span>
             </div>
 
             <button
               type="button"
-              onClick={() => {
-                if (onLaunchTool) {
-                  onLaunchTool(activeTab);
-                } else {
-                  onClose();
-                }
-              }}
-              className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              onClick={launchCurrent}
+              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <span>Open {tabs.find(t => t.id === activeTab)?.label || 'Workspace'}</span>
+              <span>Launch {GUIDE_MODULES.find((m) => m.id === localTab)?.label || 'Workspace'}</span>
               <ArrowRight size={13} />
             </button>
           </div>

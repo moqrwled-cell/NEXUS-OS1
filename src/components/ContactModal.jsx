@@ -96,18 +96,21 @@ export default function ContactModal({
           transition={{ duration: 0.16, ease: 'easeOut' }}
           className="relative w-full max-w-lg bg-[#09090B] border border-white/[0.08] rounded-xl shadow-2xl overflow-hidden z-10 my-auto font-ui"
         >
+          {/* Subtle top emerald hairline */}
+          <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-emerald-500/70 to-transparent" />
+
           {/* Header */}
           <div className="px-6 py-4 bg-[#111115] border-b border-white/[0.06] flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[#18181B] border border-white/[0.08] flex items-center justify-center text-emerald-400 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
                 <Mail size={16} />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100 tracking-tight">
+                <h3 className="text-base font-serif font-normal text-white tracking-tight">
                   Contact Practitioner Support
                 </h3>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  Direct licensing, technical workstation diagnostics, and billing desk
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Direct licensing, workstation diagnostics, and 30-day billing desk
                 </p>
               </div>
             </div>

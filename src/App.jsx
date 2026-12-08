@@ -89,8 +89,8 @@ export default function App() {
     },
     {
       icon: Download,
-      title: 'Word Riders & Template Vault',
-      desc: 'Exports Pre-Signing Amendment Riders in Microsoft Word (.docx) plus 12 institutional models calibrated with 50-state statutory riders.'
+      title: 'Word Riders & 12 U.S. Templates',
+      desc: 'Exports Pre-Signing Amendment Riders in Microsoft Word (.docx) plus 12 official U.S. commercial templates with Delaware, CA, NY, TX, and FL riders.'
     }
   ];
 
@@ -676,30 +676,37 @@ export default function App() {
         {/* ========================================================================= */}
         {/* 8. QUIET CLOSING CTA                                                      */}
         {/* ========================================================================= */}
-        <section className="px-6 md:px-12 lg:px-20 max-w-5xl mx-auto mb-20">
-          <div className="rounded-xl p-8 md:p-12 bg-[#111115] border border-white/[0.08] text-center">
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-normal font-serif text-white leading-tight mb-3">
-              Verify Your Next Agreement Before Signature.
-            </h2>
-            <p className="text-xs md:text-sm text-zinc-400 max-w-xl mx-auto mb-7 leading-relaxed">
-              Run 3 complete audits free in local browser RAM, or activate a perpetual workstation license in under two minutes.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate('/demo')}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-2.5 rounded-lg font-semibold text-xs md:text-sm transition-colors flex items-center gap-2 cursor-pointer"
-              >
-                <span>Start Free Interactive Audit</span>
-                <ArrowRight size={14} />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('pricing')}
-                className="px-5 py-2.5 rounded-lg bg-[#09090B] hover:bg-zinc-900 border border-white/[0.08] text-zinc-200 font-medium text-xs md:text-sm transition-colors cursor-pointer"
-              >
-                View Perpetual Plans ($199 / $299)
-              </button>
+        <section className="px-6 md:px-12 lg:px-20 max-w-5xl mx-auto mb-16">
+          <div className="relative rounded-2xl overflow-hidden border border-white/[0.1] bg-[#111115] shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
+            <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-emerald-500/70 to-transparent" />
+            <div className="p-8 md:p-12 text-center">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-400 mb-3">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Zero Cloud · Zero Subscription
+              </span>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-normal font-serif text-white leading-tight mb-3">
+                Verify Your Next Agreement Before Signature.
+              </h2>
+              <p className="text-xs md:text-sm text-zinc-400 max-w-xl mx-auto mb-7 leading-relaxed">
+                Run 3 complete audits free in local browser RAM with zero email wall, or unlock a perpetual workstation license in under two minutes.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/demo')}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-2.5 rounded-lg font-semibold text-xs md:text-sm transition-colors flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Start Free Local Audit</span>
+                  <ArrowRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('pricing')}
+                  className="px-5 py-2.5 rounded-lg bg-[#09090B] hover:bg-zinc-900 border border-white/[0.08] text-zinc-200 font-medium text-xs md:text-sm transition-colors cursor-pointer"
+                >
+                  View Perpetual Plans ($199 / $299)
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -708,7 +715,7 @@ export default function App() {
         {/* 8B. FOUNDER TRANSPARENCY & DIRECT ACCOUNTABILITY                          */}
         {/* ========================================================================= */}
         <section className="px-6 md:px-12 lg:px-20 max-w-5xl mx-auto mb-16">
-          <div className="rounded-xl p-6 md:p-8 bg-[#111115] border border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="rounded-2xl p-6 md:p-8 bg-[#111115] border border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="max-w-2xl space-y-2">
               <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-400">
                 Built by Mohammed Qaraman — Why Zero-Cloud?
@@ -749,13 +756,13 @@ export default function App() {
                 alt="Nexus ContractGuard"
                 className="h-6 w-auto object-contain"
               />
-              <span className="font-mono text-[10px] text-zinc-500 border border-white/[0.08] px-2 py-0.5 rounded bg-[#111115]">
-                v2.4 AIR-GAPPED
+              <span className="font-mono text-[10px] text-emerald-400/90 border border-emerald-500/25 px-2 py-0.5 rounded bg-emerald-500/[0.06]">
+                v2.4 LOCAL RAM
               </span>
             </div>
 
             <div className="text-center md:text-left">
-              © 2026 NexusOS Enterprise. Local RAM execution architecture.
+              © 2026 Nexus ContractGuard. Deterministic Local-RAM Architecture.
             </div>
 
             <div className="flex items-center gap-4">
