@@ -3,8 +3,14 @@ import {
   Mail, ExternalLink, Copy, Check, Search, Shield, Star,
   Download, Lock, Unlock, Send, Users, Building2, Sparkles,
   CheckCircle2, AlertCircle, Flame, ChevronLeft, ChevronRight,
-  Eye, Loader2, ShieldCheck, AlertTriangle
+  Eye, Loader2, ShieldCheck, AlertTriangle, Zap
 } from 'lucide-react';
+import WarRoomAutoSender, {
+  AUTO_SEND_STORAGE_KEY,
+  loadAutoSendConfig,
+  isAutoSendConfigured,
+  sendEmailViaRelay
+} from '../components/WarRoomAutoSender';
 
 const MASTER_PIN = '2026';
 const STORAGE_AUTH_KEY = 'nexus_war_room_auth_v1';
@@ -214,6 +220,19 @@ export default function WarRoom() {
   // UI Toasts & Modal
   const [toastMessage, setToastMessage] = useState(null);
   const [previewModalLead, setPreviewModalLead] = useState(null);
+
+  // Auto-Sender Drip Config & Per-Row Sending Spinner
+  const [autoSendConfig, setAutoSendConfig] = useState(() => loadAutoSendConfig());
+  const [sendingLeadId, setSendingLeadId] = useState(null);
+
+  const handleAutoSendConfigChange = (nextCfg) => {
+    setAutoSendConfig(nextCfg);
+    try {
+      localStorage.setItem(AUTO_SEND_STORAGE_KEY, JSON.stringify(nextCfg));
+    } catch (e) {
+      console.error('Failed to persist auto-send config', e);
+    }
+  };
 
   // Dynamic Leads Intelligence Database (Loaded in-memory ONLY after clearance)
   const [leadsData, setLeadsData] = useState({ attorneys: [], firms: [], creators: [] });
@@ -593,6 +612,30 @@ ${addressLine}
     }
 
     return { name: fullName, firstName, firmName, email, subject, body };
+  };
+
+  // 1-Click Direct Auto-Send Action (via War Room Serverless Relay)
+  const handleDirectAutoSend = async (lead, type, overrideAngle) => {
+    if (!isAutoSendConfigured(autoSendConfig)) {
+      showToast('Set up Gmail Apps Script, Brevo, or Resend in the Autopilot panel above first.');
+      return;
+    }
+    const activeAngle = overrideAngle || selectedAngle;
+    const { name, email, subject, body } = generateEmailData(lead, type, activeAngle);
+    setSendingLeadId(lead.id);
+    const res = await sendEmailViaRelay(autoSendConfig, {
+      to: email,
+      toName: name,
+      subject,
+      body
+    });
+    setSendingLeadId(null);
+    if (res.ok) {
+      toggleContacted(lead.id, true);
+      showToast(`Auto-sent to ${name} <${email}> via ${res.provider}!`);
+    } else {
+      showToast(`Send failed for ${email}: ${res.error}`);
+    }
   };
 
   // 1-Click Gmail Action (Plain text compose, no Unicode LRM markers)
@@ -999,6 +1042,20 @@ ${addressLine}
             </div>
           </div>
         </div>
+
+        {/* Autopilot Drip Auto-Sender Panel */}
+        <WarRoomAutoSender
+          filteredLeads={filteredLeads}
+          activeTab={activeTab}
+          selectedAngle={selectedAngle}
+          contactedMap={contactedMap}
+          todayCount={todayCount}
+          generateEmailData={generateEmailData}
+          onLeadSent={(leadId) => toggleContacted(leadId, true)}
+          onShowToast={showToast}
+          config={autoSendConfig}
+          onConfigChange={handleAutoSendConfigChange}
+        />
 
         {/* Outreach Framework Selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#081224] border border-emerald-500/30 shadow-lg">
@@ -1506,13 +1563,28 @@ ${addressLine}
 
                         {/* Action Buttons */}
                         <td className="py-3.5 px-4 text-center">
-                          <div className="flex items-center justify-center gap-2">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleDirectAutoSend(item, activeTab)}
+                              disabled={sendingLeadId === item.id}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs tracking-wide shadow-md shadow-emerald-500/15 transition-all flex items-center gap-1 cursor-pointer"
+                              title="Send automatically right now via Autopilot Relay"
+                            >
+                              {sendingLeadId === item.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Zap className="w-3 h-3" />
+                              )}
+                              <span>Auto</span>
+                            </button>
+
                             <button
                               onClick={() => handleOpenGmail(item, activeTab)}
-                              className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-semibold text-xs tracking-wide shadow-md shadow-emerald-500/10 hover:shadow-emerald-500/25 transition-all flex items-center gap-1.5 cursor-pointer"
-                              title="Open plain-text Gmail compose tab"
+                              className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 font-semibold text-xs tracking-wide transition-all flex items-center gap-1 cursor-pointer"
+                              title="Open manual plain-text Gmail compose tab"
                             >
-                              <Send className="w-3 h-3" />
+                              <Send className="w-3 h-3 text-emerald-400" />
                               <span>Gmail</span>
                             </button>
 
