@@ -24,6 +24,9 @@ const LEGAL_STOPWORDS = new Set([
   'Delaware Court of Chancery', 'Court of Chancery', 'Chancery', 'Delaware Court',
   'District Court', 'Supreme Court', 'United States District Court', 'Tribunal',
   'American Arbitration Association', 'AAA', 'JAMS',
+  'Plaintiff', 'Plaintiffs', 'Defendant', 'Defendants', 'Claimant', 'Respondent', 'Petitioner',
+  'Case No', 'Fed', 'Address', 'Ave', 'Blvd', 'Park Ave',
+  'Stipulated Protective Order', 'Protective Order', 'Court Order',
   // Contract Structure, Headings & Common Documents
   'Agreement', 'Contract', 'Section', 'Sections', 'Article', 'Articles',
   'Clause', 'Clauses', 'Paragraph', 'Paragraphs', 'Exhibit', 'Exhibits',
@@ -120,7 +123,13 @@ const LEGAL_STOPWORDS = new Set([
   'Internal Revenue Code', 'Internal Revenue Service', 'Treasury Regulation', 'Treasury Regulations',
   'Treasury Regulation Section', 'Form', 'IRS Form', 'Form 8288', 'IRS Form 8288',
   'Defend Trade Secrets Act', 'DTSA', 'Copyright Act', 'Patent Act', 'Lanham Act',
-  'California Civil Code', 'Civil Code', 'Delaware General Corporation Law', 'DGCL',
+  'California Civil Code', 'Civil Code', 'California Labor Code', 'Labor Code',
+  'Delaware General Corporation Law', 'DGCL', 'Delaware Limited Liability Company Act',
+  'Uniform Vendor', 'Purchaser Risk Act', 'Uniform Vendor and Purchaser Risk Act',
+  'Older Workers Benefit Protection Act', 'OWBPA', 'Federal Rule', 'Federal Rules',
+  'Federal Rule of Evidence', 'Evidence', 'Lead-Based Paint', 'God',
+  'Mutual Non-Disclosure', 'Confidential Settlement', 'Independent Contractor',
+  'Limited Liability Company Operating Agreement',
   'Uniform Commercial Code', 'UCC', 'Code of Federal Regulations', 'CFR',
   // Grammar, Determiners, Prepositions & Connectors
   'The', 'This', 'That', 'These', 'Those', 'In', 'On', 'At', 'By', 'For', 'With',
@@ -446,8 +455,8 @@ export function auditDefinedTerms(text = '', options = {}) {
         !/\b(?:shall|must|may|will|agrees?|covenants?)\b/i.test(trimmed));
     if (isStandaloneHeading) return;
 
-    // Detect subsection heading title prefix: "2.1 Performance of Services. Provider shall..." or "2. Confidentiality and AI Prohibition. Each Party..."
-    const headingPrefixMatch = trimmed.match(/^(?:[0-9]+(?:\.[0-9]+)+\.?|[0-9]+\.|[IVXLCDM]+\.|\([a-z0-9]+\))\s+([A-Za-z0-9\s—–\-_/,&']+?)\.\s+/i);
+    // Detect subsection heading title prefix: "2.1 Performance of Services. Provider shall...", "R.1 Liquidated Damages. ...", or "2. Confidentiality. ..."
+    const headingPrefixMatch = trimmed.match(/^(?:[0-9]+(?:\.[0-9]+)+\.?|[A-Z]\.[0-9]+\.?|[0-9]+\.|[IVXLCDM]+\.|\([a-z0-9]+\))\s+([A-Za-z0-9\s—–\-_/,&']+?)\.\s+/i);
     const headingEndIndex = headingPrefixMatch ? lineText.indexOf(headingPrefixMatch[0]) + headingPrefixMatch[0].length : -1;
 
     // Detect judicial case citation spans safely (only invoke regex when marker exists; flattened to prevent ReDoS)
@@ -513,11 +522,14 @@ export function auditDefinedTerms(text = '', options = {}) {
         continue;
       }
 
-      // Strip leading legal determiner, preposition, conditional, or possessive party determiner
+      // Strip leading legal determiner, preposition, conditional, or possessive defined/party determiner (e.g. "Member's Percentage Interest" -> "Percentage Interest")
       let tokens = phrase.split(/\s+/);
       while (
         tokens.length > 1 &&
-        /^(?:The|This|That|These|Those|All|Any|Each|Every|Either|Neither|Both|Such|No|To|From|In|On|At|By|For|With|Without|Under|Over|If|When|Whenever|Where|Wherever|Unless|Until|While|Your|Our|Their|Its|His|Her|Party['’]s|Parties['’]?|Client['’]s|Customer['’]s|Provider['’]s|Vendor['’]s|Buyer['’]s|Seller['’]s|Company['’]s|Employer['’]s|Employee['’]s|Licensor['’]s|Licensee['’]s|Contractor['’]s|Grantor['’]s|Grantee['’]s)$/i.test(tokens[0])
+        (
+          /^(?:The|This|That|These|Those|All|Any|Each|Every|Either|Neither|Both|Such|No|To|From|In|On|At|By|For|With|Without|Under|Over|If|When|Whenever|Where|Wherever|Unless|Until|While|Your|Our|Their|Its|His|Her|Party['’]s|Parties['’]?|Client['’]s|Customer['’]s|Provider['’]s|Vendor['’]s|Buyer['’]s|Seller['’]s|Company['’]s|Employer['’]s|Employee['’]s|Licensor['’]s|Licensee['’]s|Contractor['’]s|Grantor['’]s|Grantee['’]s|Member['’]s|Landlord['’]s|Tenant['’]s|Maker['’]s|Holder['’]s|Executive['’]s)$/i.test(tokens[0]) ||
+          (/['’]s$/i.test(tokens[0]) && definedTermsMap.has(tokens[0].replace(/['’]s$/i, '').toLowerCase()))
+        )
       ) {
         tokens.shift();
       }
@@ -892,6 +904,7 @@ export function auditDefinedTerms(text = '', options = {}) {
       inExecutionBlock ||
       /^(?:SELLER|BUYER|COMPANY|CONSULTANT|EMPLOYER|EMPLOYEE|LICENSOR|LICENSEE|BORROWER|LENDER|RELEASOR|RELEASEE|PARTIES)\s*[:—–-]?$/i.test(trimmed) ||
       /^(?:By|Name|Title|Date|Signature|Witness|Attest|Notary\s+Public|Commission\s+Expires|County\s+of|State\s+of)\s*[:—–-]?/i.test(trimmed) ||
+      /\b(?:seller|buyer|landlord|tenant|party|parties)?\s*initials?\s*[:—–-]/i.test(trimmed) ||
       /(?:notary\s+public|personally\s+appeared|commission\s+expires|subscribed\s+and\s+sworn|acknowledged\s+before\s+me|day\s+of\s+.*,\s*20)/i.test(trimmed)
     );
 

@@ -11,12 +11,12 @@
  */
 
 export const STATUTORY_DOCTRINES = {
-  // UCC Rules of Construction
+  // UCC & Common-Law Rules of Construction
   UCC_WORDS_PREVAIL: {
-    statute: 'UCC § 3-114 (Contradictory Terms of Instrument)',
-    doctrine: 'Black-Letter Rule of Priority: Words Prevail Over Numbers',
+    statute: 'UCC § 3-114 (Instruments) & Common-Law Construction / Restatement (Second) of Contracts § 203',
+    doctrine: 'Black-Letter Rule of Priority: Written Words Prevail Over Numerals',
     precedent: 'Restatement (Second) of Contracts § 206 (Contra Proferentem)',
-    explanation: 'Under UCC § 3-114, where written words contradict numerical figures in a commercial instrument, the written words legally govern and supersede the parenthetical numerals. Furthermore, ambiguities are strictly construed against the drafting party under the doctrine of contra proferentem.'
+    explanation: 'Under UCC § 3-114 (governing negotiable instruments and applied by analogy in commercial contract disputes alongside Restatement (Second) of Contracts § 203), where written words contradict parenthetical numerals, the written words generally control. Ambiguities are also construed against the drafter under contra proferentem.'
   },
   
   // Restatement Conditions Precedent

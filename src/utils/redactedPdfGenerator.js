@@ -33,8 +33,7 @@ export function sanitizeForWinAnsi(str) {
     .replace(/[\u2190-\u21FF]/g, '->')
     .replace(/[\u2713\u2714]/g, '[X]')
     .replace(/[\u2717\u2718]/g, '[ ]')
-    // Section symbols: ensure safe ASCII or literal
-    .replace(/§/g, 'Section ')
+    // Preserve WinAnsi section symbol (§, 0xA7) natively for authentic Bluebook citations
     // Strip any remaining characters outside standard printable Latin / WinAnsi range
     .replace(/[^\x20-\x7E\xA0-\xFF\n\r\t]/g, '');
 }
@@ -101,16 +100,16 @@ export async function generateRedactedPDFBytes(rawText = '', metadata = {}) {
 
   const pageWidth = 612;   // Standard US Letter Width (8.5 inches)
   const pageHeight = 792;  // Standard US Letter Height (11 inches)
-  const marginX = 54;      // 0.75 in margins
-  const marginTop = 54;
-  const marginBottom = 54;
+  const marginX = isDraft ? 72 : 54;       // 1.0 in standard U.S. law-firm margins for drafts; 0.75 in for discovery
+  const marginTop = isDraft ? 72 : 54;
+  const marginBottom = isDraft ? 64 : 54;
   const usableWidth = pageWidth - (marginX * 2);
 
   // Black legal ink only
   const blackColor = rgb(0, 0, 0);
 
-  const bodyFontSize = 10;
-  const bodyLineHeight = 14;
+  const bodyFontSize = isDraft ? 10.5 : 10;
+  const bodyLineHeight = isDraft ? 14.5 : 14;
   const headingFontSize = 11;
   const titleFontSize = 13;
 
@@ -125,10 +124,37 @@ export async function generateRedactedPDFBytes(rawText = '', metadata = {}) {
   const drawRunningHeader = (page, pageNum) => {
     if (pageNum === 1) return; // Page 1 has formal title, no running header
 
-    const headerText = isDraft
-      ? 'CONFIDENTIAL -- ATTORNEY-CLIENT PRIVILEGED / WORK PRODUCT'
-      : 'PRIVILEGED & CONFIDENTIAL // PRODUCED UNDER PROTECTIVE ORDER';
-    
+    if (isDraft) {
+      const upperMatter = title.toUpperCase();
+      const shortTitle = upperMatter.length > 56 ? upperMatter.substring(0, 53) + '...' : upperMatter;
+      page.drawText(shortTitle, {
+        x: marginX,
+        y: pageHeight - 40,
+        size: 8,
+        font: fontItalic,
+        color: blackColor
+      });
+
+      const rightLabel = 'EXECUTION COPY';
+      const rightWidth = fontRegular.widthOfTextAtSize(rightLabel, 8);
+      page.drawText(rightLabel, {
+        x: pageWidth - marginX - rightWidth,
+        y: pageHeight - 40,
+        size: 8,
+        font: fontRegular,
+        color: blackColor
+      });
+
+      page.drawLine({
+        start: { x: marginX, y: pageHeight - 46 },
+        end: { x: pageWidth - marginX, y: pageHeight - 46 },
+        thickness: 0.5,
+        color: blackColor
+      });
+      return;
+    }
+
+    const headerText = 'PRIVILEGED & CONFIDENTIAL // PRODUCED UNDER PROTECTIVE ORDER';
     page.drawText(headerText, {
       x: marginX,
       y: pageHeight - 34,
@@ -158,39 +184,48 @@ export async function generateRedactedPDFBytes(rawText = '', metadata = {}) {
 
   if (isDraft) {
     // --------------------------------------------------------------------------
-    // DRAFT CONTRACT MODE: Authentic, Black & White Law Firm Execution Layout
+    // DRAFT CONTRACT MODE: Authentic, Black & White U.S. Law Firm Execution Layout
     // --------------------------------------------------------------------------
 
     // Top rule on page 1
     currentPage.drawLine({
       start: { x: marginX, y: cursorY },
       end: { x: pageWidth - marginX, y: cursorY },
+      thickness: 1.25,
+      color: blackColor
+    });
+    cursorY -= 18;
+
+    // Document Title (Centered, All Caps, Bold 13pt, wrapped cleanly to usableWidth)
+    const upperTitle = title.toUpperCase();
+    const titleLines = wrapParagraph(upperTitle, fontBold, titleFontSize, usableWidth);
+    for (const tLine of titleLines) {
+      const tWidth = fontBold.widthOfTextAtSize(tLine, titleFontSize);
+      const tX = Math.max(marginX, (pageWidth - tWidth) / 2);
+      currentPage.drawText(tLine, {
+        x: tX,
+        y: cursorY,
+        size: titleFontSize,
+        font: fontBold,
+        color: blackColor
+      });
+      cursorY -= 16;
+    }
+
+    // Double bottom decorative rule of formal U.S. legal caption
+    currentPage.drawLine({
+      start: { x: marginX, y: cursorY + 4 },
+      end: { x: pageWidth - marginX, y: cursorY + 4 },
       thickness: 1,
       color: blackColor
     });
-    cursorY -= 16;
-
-    // Document Title (Centered, All Caps, Bold 13pt)
-    const upperTitle = title.toUpperCase();
-    const titleWidth = fontBold.widthOfTextAtSize(upperTitle, titleFontSize);
-    const titleX = Math.max(marginX, (pageWidth - titleWidth) / 2);
-    currentPage.drawText(upperTitle, {
-      x: titleX,
-      y: cursorY,
-      size: titleFontSize,
-      font: fontBold,
-      color: blackColor
-    });
-    cursorY -= 12;
-
-    // Bottom decorative line of title block
     currentPage.drawLine({
-      start: { x: marginX, y: cursorY },
-      end: { x: pageWidth - marginX, y: cursorY },
+      start: { x: marginX, y: cursorY + 1.5 },
+      end: { x: pageWidth - marginX, y: cursorY + 1.5 },
       thickness: 0.5,
       color: blackColor
     });
-    cursorY -= 20;
+    cursorY -= 18;
 
   } else {
     // --------------------------------------------------------------------------
@@ -385,23 +420,29 @@ export async function generateRedactedPDFBytes(rawText = '', metadata = {}) {
       }
 
       const isCenteredHeading = /^(RECITALS|WITNESSETH|AGREEMENT|EXHIBIT\s+[A-Z0-9]+|SCHEDULE\s+[A-Z0-9]+)$/i.test(rawPara)
-        || /^(ARTICLE\s+[0-9IVXLCDM]+|ADDENDUM\s+[A-Z0-9]+)\b/i.test(rawPara);
+        || /^(ARTICLE\s+[0-9IVXLCDM]+|ADDENDUM\s+[A-Z0-9]+)\b/i.test(rawPara)
+        || /^[A-Z][A-Z\s&/()-]+ADDENDUM$/.test(rawPara);
       const subsectionMatch = rawPara.match(/^([0-9]+\.[0-9]+|[A-Z]\.[0-9]+)\s+([^.]+?\.)\s*(.*)$/);
       const recitalMatch = rawPara.match(/^(WHEREAS,|NOW,\s*THEREFORE,)\s*(.*)$/);
 
       if (isCenteredHeading) {
         cursorY -= 8;
-        ensureSpace(32);
-        const headingWidth = fontBold.widthOfTextAtSize(rawPara, headingFontSize);
-        const headingX = headingWidth < usableWidth ? (pageWidth - headingWidth) / 2 : marginX;
-        currentPage.drawText(rawPara, {
-          x: headingX,
-          y: cursorY,
-          size: headingFontSize,
-          font: fontBold,
-          color: blackColor
-        });
-        cursorY -= (bodyLineHeight + 2);
+        ensureSpace(34);
+        const headingLines = wrapParagraph(rawPara, fontBold, headingFontSize, usableWidth);
+        for (const hLine of headingLines) {
+          ensureSpace(24);
+          const headingWidth = fontBold.widthOfTextAtSize(hLine, headingFontSize);
+          const headingX = headingWidth < usableWidth ? (pageWidth - headingWidth) / 2 : marginX;
+          currentPage.drawText(hLine, {
+            x: headingX,
+            y: cursorY,
+            size: headingFontSize,
+            font: fontBold,
+            color: blackColor
+          });
+          cursorY -= bodyLineHeight;
+        }
+        cursorY -= 2;
         continue;
       }
 

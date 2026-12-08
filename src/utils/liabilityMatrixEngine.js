@@ -160,10 +160,10 @@ export function extractConsequentialWaiverIntel(text) {
   const matches = [];
 
   for (const block of blocks) {
-    // Require actual damages/liability/loss-of-profits waiver context so words like "indirectly" in non-competes or "special" in adjectives don't false-trigger
+    // Require actual damages/liability waiver context so phrases like "special assessments ... commercial general liability insurance" or "indirectly" in non-competes never false-trigger
     if (
       /\b(?:(?:consequential|indirect|special|punitive|exemplary|incidental)\s+damages|loss\s+of\s+(?:profits|revenue|revenues|business|goodwill))\b/i.test(block) ||
-      (/\b(?:consequential|indirect|special|punitive|exemplary|incidental)\b/i.test(block) && /\b(?:damages|liable|liability|waiver)\b/i.test(block))
+      /\b(?:in\s+no\s+event|neither\s+party|no\s+party|shall\s+not\s+be\s+liable|waiv(?:e|es|ing)\s+(?:all|any))[\s\S]{0,140}\b(?:consequential|indirect|special|punitive|exemplary|incidental)\b[\s\S]{0,60}\b(?:damages|loss|losses|liability)\b/i.test(block)
     ) {
       matches.push({
         sectionNum: extractSectionNumber(block),
@@ -313,27 +313,31 @@ export function extractCarveOutIntel(fullText, targetBlocks = null) {
     /(?:subject\s+to|limited\s+by)\s+(?:section|article)\s*\d+(?:\.\d+)?\s*(?:\([^)]*limitation\s+of\s+liability[^)]*\))?[\s\S]{0,120}\b(?:indemnif|hold\s+harmless)\b/i.test(span)
   );
 
-  // 1. Indemnity carve-out (exempts indemnity FROM the liability cap, not the reverse)
+  // 1. Indemnity carve-out (exempts indemnity FROM the liability cap, including leading "EXCEPT FOR INDEMNIFICATION..., NEITHER PARTY SHALL BE LIABLE" syntax)
   const hasIndemnityCarveOut = !hasHostileCapSubordination && candidateSpans.some(span =>
     /(?:limitations?|exclusions?|cap|caps|provisions?|section\s*(?:12|\d+(?:\.\d+)?)|article\s*(?:12|\d+)|nothing\s+(?:herein|in\s+this\s+(?:agreement|section)))[\s\S]{0,180}(?:shall\s+not\s+apply\s+to|do(?:es)?\s+not\s+apply\s+to|not\s+limit|except\s+for|excluding|carved\s+out|other\s+than|shall\s+limit)[\s\S]{0,200}(?:indemnif|defense\s+obligations|section\s*(?:8|9|10|11|13|14)|article\s*\d+)/i.test(span) ||
     /(?:notwithstanding\s+anything\s+to\s+the\s+contrary)[\s\S]{0,140}(?:shall\s+not\s+apply\s+to|except\s+for|excluding|not\s+limit)[\s\S]{0,200}(?:indemnif|defense\s+obligations|section\s*(?:8|9|10|11|13|14)|article\s*\d+)/i.test(span) ||
-    /\b(?:indemnif(?:y|ication)|defense\s+obligations?)\b[\s\S]{0,120}(?:shall\s+not\s+be\s+(?:subject\s+to|limited\s+by|capped)|(?:are|is)\s+(?:uncapped|carved\s+out|excluded\s+from\s+(?:the\s+)?cap))/i.test(span)
+    /\b(?:indemnif(?:y|ication)|defense\s+obligations?)\b[\s\S]{0,140}(?:shall\s+not\s+be\s+(?:subject\s+to|limited\s+by|capped)|(?:are|is|shall\s+remain)\s+(?:uncapped|carved\s+out|excluded\s+from\s+(?:the\s+)?cap))/i.test(span) ||
+    (/(?:^|[.\s])(?:except\s+(?:for|with\s+respect\s+to)|excluding|other\s+than)\b[\s\S]{0,220}\b(?:indemnif(?:y|ication)|defense\s+obligations?)\b/i.test(span) && /\b(?:aggregate\s+liability|shall\s+not\s+exceed|neither\s+party\s+shall\s+be\s+liable|uncapped)\b/i.test(span))
   );
 
   // 2. Gross negligence / fraud carve-out
   const hasGrossNegligenceCarveOut = candidateSpans.some(span =>
     /(?:limitations?|exclusions?|cap|section\s*\d+(?:\.\d+)?|article\s*\d+|notwithstanding|nothing\s+(?:herein|in\s+this\s+(?:agreement|section)))[\s\S]{0,180}(?:shall\s+not\s+apply\s+to|except\s+for|excluding|shall\s+limit|not\s+limit)[\s\S]{0,220}(?:gross\s+negligence|willful\s+misconduct|fraud|intentional)/i.test(span) ||
-    /\b(?:gross\s+negligence|willful\s+misconduct|fraud)\b[\s\S]{0,80}\b(?:is|are|shall\s+be|remain)\s+(?:uncapped|unlimited|excluded\s+from)/i.test(span)
+    /\b(?:gross\s+negligence|willful\s+misconduct|fraud)\b[\s\S]{0,100}\b(?:is|are|shall\s+be|shall\s+remain|remain)\s+(?:uncapped|unlimited|excluded\s+from)/i.test(span) ||
+    (/(?:^|[.\s])(?:except\s+(?:for|with\s+respect\s+to)|excluding|other\s+than)\b[\s\S]{0,260}\b(?:gross\s+negligence|willful\s+misconduct|fraud|intentional)\b/i.test(span) && /\b(?:aggregate\s+liability|shall\s+not\s+exceed|neither\s+party\s+shall\s+be\s+liable|uncapped)\b/i.test(span))
   );
 
   // 3. Confidentiality carve-out
   const hasConfidentialityCarveOut = candidateSpans.some(span =>
-    /(?:limitations?|exclusions?|cap|caps|section\s*\d+(?:\.\d+)?|article\s*\d+|notwithstanding|nothing\s+(?:herein|in\s+this))[\s\S]{0,180}(?:shall\s+not\s+apply\s+to|except\s+for|excluding|not\s+limit|shall\s+limit)[\s\S]{0,200}(?:confidential|secrecy|non-disclosure)/i.test(span)
+    /(?:limitations?|exclusions?|cap|caps|section\s*\d+(?:\.\d+)?|article\s*\d+|notwithstanding|nothing\s+(?:herein|in\s+this))[\s\S]{0,180}(?:shall\s+not\s+apply\s+to|except\s+for|excluding|not\s+limit|shall\s+limit)[\s\S]{0,200}(?:confidential|secrecy|non-disclosure)/i.test(span) ||
+    (/(?:^|[.\s])(?:except\s+(?:for|with\s+respect\s+to)|excluding|other\s+than)\b[\s\S]{0,220}\b(?:confidential|secrecy|non-disclosure)\b/i.test(span) && /\b(?:aggregate\s+liability|shall\s+not\s+exceed|neither\s+party\s+shall\s+be\s+liable|uncapped)\b/i.test(span))
   );
 
   // 4. IP Infringement carve-out
   const hasIPCarveOut = candidateSpans.some(span =>
-    /(?:limitations?|exclusions?|cap|caps|section\s*\d+(?:\.\d+)?|article\s*\d+|notwithstanding)[\s\S]{0,180}(?:shall\s+not\s+apply\s+to|except\s+for|excluding|not\s+limit)[\s\S]{0,200}(?:intellectual\s+property|infringement|patent|copyright)/i.test(span)
+    /(?:limitations?|exclusions?|cap|caps|section\s*\d+(?:\.\d+)?|article\s*\d+|notwithstanding)[\s\S]{0,180}(?:shall\s+not\s+apply\s+to|except\s+for|excluding|not\s+limit)[\s\S]{0,200}(?:intellectual\s+property|infringement|patent|copyright)/i.test(span) ||
+    (/(?:^|[.\s])(?:except\s+(?:for|with\s+respect\s+to)|excluding|other\s+than)\b[\s\S]{0,240}\b(?:intellectual\s+property|infringement|patent|copyright)\b/i.test(span) && /\b(?:aggregate\s+liability|shall\s+not\s+exceed|neither\s+party\s+shall\s+be\s+liable|uncapped)\b/i.test(span))
   );
 
   // 5. Data breach / cyber carve-out or super-cap

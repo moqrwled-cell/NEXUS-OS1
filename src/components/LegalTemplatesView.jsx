@@ -96,47 +96,49 @@ function LegalDocumentPaper({ compiledText, title, jurisdiction }) {
     let inExec = false;
     let sigRows = [];
 
+    const renderSignatureLine = (text, key) => {
+      if (!text) return null;
+      const isRole = /^[A-Z][A-Z0-9\s/().:-]+:$/.test(text);
+      const fieldMatch = text.match(/^(By:|Name:|Title:|Date:)\s*(.*)$/i);
+      if (fieldMatch) {
+        const [, label, val] = fieldMatch;
+        const isBlankRule = !val || /^_+$/.test(val.trim());
+        return (
+          <div key={key} className="pt-2.5 flex items-baseline gap-2 text-[12px] text-stone-900">
+            <span className="shrink-0 font-medium text-stone-800">{label}</span>
+            {isBlankRule ? (
+              <span className="flex-1 border-b border-stone-800/80 min-w-[140px] h-[14px]" />
+            ) : (
+              <span className="flex-1 border-b border-stone-400/70 pb-0.5 text-stone-950">{val}</span>
+            )}
+          </div>
+        );
+      }
+      return (
+        <p key={key} className={`${isRole ? 'font-bold tracking-wide uppercase text-[11.5px] mt-3 text-stone-950' : 'text-[12.5px] text-stone-900'}`}>
+          {text}
+        </p>
+      );
+    };
+
     const flushSig = (keyPrefix) => {
       if (sigRows.length === 0) return;
       const hasRight = sigRows.some(r => r[1]);
       if (hasRight) {
         rendered.push(
-          <div key={`${keyPrefix}-siggrid`} className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-1.5 mt-5 pt-2 text-[12.5px] leading-snug text-stone-900">
-            <div className="space-y-1.5">
-              {sigRows.map(([left], idx) => {
-                if (!left) return null;
-                const isRole = /^[A-Z][A-Z0-9\s/().:-]+:$/.test(left);
-                return (
-                  <p key={idx} className={`${isRole ? 'font-bold tracking-wide uppercase text-[11.5px] mt-2' : ''} ${/^(By:|Name:|Title:|Date:)/i.test(left) ? 'pt-2 font-mono text-[11.5px] text-stone-800' : ''}`}>
-                    {left}
-                  </p>
-                );
-              })}
+          <div key={`${keyPrefix}-siggrid`} className="grid grid-cols-1 sm:grid-cols-2 gap-x-12 gap-y-1.5 mt-5 pt-2 text-[12.5px] leading-snug text-stone-900">
+            <div className="space-y-1">
+              {sigRows.map(([left], idx) => renderSignatureLine(left, idx))}
             </div>
-            <div className="space-y-1.5">
-              {sigRows.map(([, right], idx) => {
-                if (!right) return null;
-                const isRole = /^[A-Z][A-Z0-9\s/().:-]+:$/.test(right);
-                return (
-                  <p key={idx} className={`${isRole ? 'font-bold tracking-wide uppercase text-[11.5px] mt-2' : ''} ${/^(By:|Name:|Title:|Date:)/i.test(right) ? 'pt-2 font-mono text-[11.5px] text-stone-800' : ''}`}>
-                    {right}
-                  </p>
-                );
-              })}
+            <div className="space-y-1">
+              {sigRows.map(([, right], idx) => renderSignatureLine(right, idx))}
             </div>
           </div>
         );
       } else {
         rendered.push(
-          <div key={`${keyPrefix}-sigsingle`} className="mt-4 space-y-1.5 text-[12.5px] leading-snug text-stone-900">
-            {sigRows.map(([left], idx) => {
-              const isRole = /^[A-Z][A-Z0-9\s/().:-]+:$/.test(left);
-              return (
-                <p key={idx} className={`${isRole ? 'font-bold tracking-wide uppercase text-[11.5px] mt-3' : ''} ${/^(By:|Name:|Title:|Date:)/i.test(left) ? 'pt-1.5 font-mono text-[11.5px] text-stone-800' : ''}`}>
-                  {left}
-                </p>
-              );
-            })}
+          <div key={`${keyPrefix}-sigsingle`} className="mt-4 max-w-[340px] space-y-1 text-[12.5px] leading-snug text-stone-900">
+            {sigRows.map(([left], idx) => renderSignatureLine(left, idx))}
           </div>
         );
       }
@@ -190,7 +192,8 @@ function LegalDocumentPaper({ compiledText, title, jurisdiction }) {
       }
 
       const isCenteredHeading = /^(RECITALS|WITNESSETH|AGREEMENT|EXHIBIT\s+[A-Z0-9]+|SCHEDULE\s+[A-Z0-9]+)$/i.test(trimmed)
-        || /^(ARTICLE\s+[0-9IVXLCDM]+|ADDENDUM\s+[A-Z0-9]+)\b/i.test(trimmed);
+        || /^(ARTICLE\s+[0-9IVXLCDM]+|ADDENDUM\s+[A-Z0-9]+)\b/i.test(trimmed)
+        || /^[A-Z][A-Z\s&/()-]+ADDENDUM$/.test(trimmed);
       const isMetaHeader = /^(VIA\s+ELECTRONIC|Date:|TO:|FROM:|RE:|PRINCIPAL\s+(?:SUM|AMOUNT):|INTEREST\s+RATE:)/i.test(trimmed);
       const subsectionMatch = trimmed.match(/^([0-9]+\.[0-9]+|[A-Z]\.[0-9]+)\s+([^.]+?\.)\s*(.*)$/);
       const recitalMatch = trimmed.match(/^(WHEREAS,|NOW,\s*THEREFORE,)\s*(.*)$/);
@@ -237,15 +240,24 @@ function LegalDocumentPaper({ compiledText, title, jurisdiction }) {
   }, [compiledText]);
 
   return (
-    <div className="max-w-[760px] mx-auto bg-[#FAF9F5] text-[#141414] shadow-[0_14px_42px_rgba(0,0,0,0.55)] border border-stone-300/80 px-7 sm:px-12 py-10 font-legal selection:bg-emerald-200 selection:text-black rounded-sm">
-      {/* Formal US BigLaw Title Caption */}
-      <div className="text-center pb-4 mb-6 border-b-2 border-stone-900">
-        <h3 className="text-[15px] sm:text-[16px] font-bold uppercase tracking-[0.05em] text-stone-950 leading-snug">
+    <div className="max-w-[760px] mx-auto bg-[#FAF9F5] text-[#141414] shadow-[0_14px_42px_rgba(0,0,0,0.55)] border border-stone-300/80 px-7 sm:px-14 py-11 font-legal selection:bg-emerald-200 selection:text-black rounded-sm">
+      {/* Formal US BigLaw Double-Ruled Title Caption */}
+      <div className="text-center pt-3 pb-3.5 mb-7 border-t-2 border-b-[3px] border-double border-stone-900">
+        <p className="text-[9.5px] uppercase tracking-[0.22em] text-stone-600 mb-1.5 font-sans font-semibold">
+          Execution Copy · U.S. Commercial Legal Standard
+        </p>
+        <h3 className="text-[15px] sm:text-[16.5px] font-bold uppercase tracking-[0.045em] text-stone-950 leading-snug">
           {title}
         </h3>
       </div>
 
       <div>{blocks}</div>
+
+      {/* Subtle U.S. Execution Document Footer */}
+      <div className="mt-10 pt-3 border-t border-stone-400/70 flex items-center justify-between text-[10px] text-stone-600 italic">
+        <span>TRANSACTIONAL EXECUTION COPY</span>
+        <span>{jurisdiction || 'United States Commercial Law'}</span>
+      </div>
     </div>
   );
 }

@@ -372,7 +372,7 @@ export function validateCrossReferences(text = '') {
         // Target identifier must start with uppercase letter or digit (e.g. "Exhibit A", "Schedule 1", "Schedule IV")
         if (!/^[A-Z0-9]/.test(t)) continue;
         // Exclude common non-identifier English words, verbs, prepositions, or editorial terms
-        if (/^(?:set|forth|to|of|for|in|on|by|with|from|and|or|as|at|attached|referenced|described|delivered|provided|listed|required|identified|agreed|prepared|executed|incorporated|included|governed|contained|completed|annexed|appended|here|hereto|hereof|herein|hereunder|thereof|therein|unless|constitutes|specified|such|all|any|each|both|neither|either|terms|provisions|conditions|covenants|agreements|obligations)\b/i.test(t)) continue;
+        if (/^(?:set|forth|to|of|for|in|on|by|with|from|and|or|as|at|attached|referenced|described|delivered|provided|listed|required|identified|agreed|prepared|executed|incorporated|included|governed|contained|completed|annexed|appended|here|hereto|hereof|herein|hereunder|thereof|therein|unless|constitutes|specified|such|all|any|each|both|neither|either|terms|provisions|conditions|covenants|agreements|obligations|citation|citations|reference|references|list|number|title|format|template|form|sheet|page|header)\b/i.test(t)) continue;
         citationsFound.push({
           target: t,
           prefix,

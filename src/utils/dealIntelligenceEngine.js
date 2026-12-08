@@ -63,7 +63,7 @@ const MISSING_SHIELD_RULES = [
     id: 'missing-cure',
     title: 'Missing Material Breach Notice & Cure Period',
     appliesTo: ['services_msa', 'real_estate', 'employment_contractor', 'corporate_ma', 'general'],
-    testPresence: (t) => /\b(?:opportunity\s+to\s+cure|cure\s+(?:such|the|any)\s+(?:breach|default)|uncured\s+(?:for|within)|written\s+notice\s+(?:and|of)\s+(?:ten|fifteen|thirty|\d+)\s+(?:\(\d+\)\s+)?(?:business\s+)?days)\b/i.test(t),
+    testPresence: (t) => (/\bletter\s+of\s+intent\b/i.test(t) && /\bnon-?binding\b/i.test(t)) || /\b(?:opportunity\s+to\s+cure|cure\s+period|cure\s+(?:such|the|any)\s+(?:[\w-]+\s+){0,2}(?:breach|default)|remains?\s+uncured|uncured\s+(?:for|within)|fails?\s+to\s+cure\s+within|written\s+notice\s+(?:and|of)\s+(?:ten|fifteen|thirty|\d+)\s+(?:\(\d+\)\s+)?(?:calendar\s+|business\s+)?days)\b/i.test(t),
     severityByRole: { balanced: 'warning', vendor_contractor: 'critical', buyer_client: 'warning' },
     plainEnglish: {
       vendor_contractor: 'The counterparty may claim instant default and withhold payment or cancel the contract over any minor error without giving you time to fix it.',
@@ -91,7 +91,7 @@ const MISSING_SHIELD_RULES = [
     id: 'missing-ai-ban',
     title: 'Missing AI / LLM Training & Data Resale Prohibition',
     appliesTo: ['services_msa', 'nda', 'employment_contractor', 'general'],
-    testPresence: (t) => !/\b(?:customer\s+data|personal\s+data|confidential\s+information|client\s+data)\b/i.test(t) || /\b(?:train(?:ing)?\s+(?:any\s+)?(?:ai|artificial\s+intelligence|machine\s+learning|llm|models?)|not\s+use\s+customer\s+data\s+for\s+(?:ai|model)\s+training)\b/i.test(t),
+    testPresence: (t) => !/\b(?:customer\s+data|personal\s+data|confidential\s+information|client\s+data)\b/i.test(t) || /\b(?:train(?:ing)?(?:,?\s+(?:or\s+)?(?:fine-?tun(?:e|ing)|validat(?:e|ing)|improv(?:e|ing))){0,4}\s+(?:any\s+)?(?:ai|artificial\s+intelligence|machine\s+learning|llm|foundation|models?)|not\s+use\s+(?:customer|client|confidential)\s+(?:data|information)\s+for\s+(?:ai|model)\s+training)\b/i.test(t),
     severityByRole: { balanced: 'warning', buyer_client: 'critical', vendor_contractor: 'info' },
     plainEnglish: {
       buyer_client: 'The draft handles client/confidential data without banning the vendor from feeding your files or contract metadata into AI model training.',
@@ -105,7 +105,7 @@ const MISSING_SHIELD_RULES = [
     id: 'missing-force-majeure',
     title: 'Missing Force Majeure Excuse Clause',
     appliesTo: ['services_msa', 'real_estate', 'employment_contractor'],
-    testPresence: (t) => /\b(?:force\s+majeure|acts\s+of\s+god|events?\s+beyond\s+(?:reasonable\s+)?control)\b/i.test(t),
+    testPresence: (t) => (/\bletter\s+of\s+intent\b/i.test(t) && /\bnon-?binding\b/i.test(t)) || /\b(?:force\s+majeure|acts\s+of\s+god|events?\s+beyond\s+(?:reasonable\s+)?control)\b/i.test(t),
     severityByRole: { balanced: 'info', vendor_contractor: 'warning', buyer_client: 'info' },
     plainEnglish: {
       vendor_contractor: 'If power grids, cloud providers, hurricanes, or government shutdowns halt delivery, you have no contractual shield against delay penalties.',

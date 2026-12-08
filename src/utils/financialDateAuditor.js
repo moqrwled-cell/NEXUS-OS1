@@ -445,6 +445,9 @@ export function auditFinancialAndDates(text = '', referenceDate = new Date()) {
   // --------------------------------------------------------------------------
   let effectiveDateIso = null;
   let expirationDateIso = null;
+  let closingDateIso = null;
+  let outsideDateIso = null;
+  let outsideDateLine = 1;
 
   lines.forEach((lineText, index) => {
     const lineNum = index + 1;
@@ -532,6 +535,65 @@ export function auditFinancialAndDates(text = '', referenceDate = new Date()) {
       }
     }
 
+    // Closing Date (M&A / Real Estate)
+    const closingMatch = lineText.match(/(?:Closing Date|Closing\s+(?:of\s+the\s+transactions[^.\n]{0,40})?shall\s+occur\s+on\s+or\s+before)/i);
+    if (closingMatch) {
+      const backwardSlice = lineText.slice(Math.max(0, closingMatch.index - 50), closingMatch.index);
+      const forwardSlice = lineText.slice(closingMatch.index, closingMatch.index + 90);
+      const isParenTag = /\(\s*(?:the\s+)?["“'‘]?Closing Date["”'’]?\s*\)/i.test(
+        lineText.slice(Math.max(0, closingMatch.index - 10), closingMatch.index + 25)
+      );
+      const dateInfo = isParenTag
+        ? (extractDateFromText(backwardSlice) || extractDateFromText(forwardSlice))
+        : (extractDateFromText(forwardSlice) || extractDateFromText(backwardSlice));
+      if (dateInfo) {
+        closingDateIso = dateInfo.parsedDate;
+        timeline.push({
+          event: 'Closing Date',
+          date: dateInfo.rawDate,
+          parsedDate: dateInfo.parsedDate,
+          line: lineNum,
+          isPast: dateInfo.parsedDate < refDateStr
+        });
+      }
+    }
+
+    // Outside / Drop-Dead Termination Date (M&A / Real Estate)
+    const outsideMatch = lineText.match(/(?:Outside\s+Termination\s+Date|Outside\s+Date|Drop[- ]Dead\s+Date)/i);
+    if (outsideMatch) {
+      const backwardSlice = lineText.slice(Math.max(0, outsideMatch.index - 55), outsideMatch.index);
+      const forwardSlice = lineText.slice(outsideMatch.index);
+      const isParenTag = /\(\s*(?:the\s+)?["“'‘]?(?:Outside(?:\s+Termination)?\s+Date|Drop[- ]Dead\s+Date)["”'’]?\s*\)/i.test(
+        lineText.slice(Math.max(0, outsideMatch.index - 10), outsideMatch.index + 35)
+      );
+      const dateInfo = isParenTag
+        ? (extractDateFromText(backwardSlice) || extractDateFromText(forwardSlice))
+        : (extractDateFromText(forwardSlice) || extractDateFromText(backwardSlice));
+      if (dateInfo) {
+        outsideDateIso = dateInfo.parsedDate;
+        outsideDateLine = lineNum;
+        const isPast = dateInfo.parsedDate < refDateStr;
+        timeline.push({
+          event: 'Outside Termination Date',
+          date: dateInfo.rawDate,
+          parsedDate: dateInfo.parsedDate,
+          line: lineNum,
+          isPast
+        });
+        if (isPast) {
+          issues.push({
+            type: 'expired_date',
+            title: 'Outside Termination Date Has Already Passed',
+            details: `Outside Termination Date "${dateInfo.rawDate}" (${dateInfo.parsedDate}) is earlier than reference date (${refDateStr}), giving either Party an immediate day-one termination right.`,
+            dateStr: dateInfo.parsedDate,
+            line: lineNum,
+            snippet: lineText.trim(),
+            severity: 'critical'
+          });
+        }
+      }
+    }
+
     // General Milestone / Target Date
     const milestoneMatch = lineText.match(/(?:completed by|deployed by|delivered on|due on|deadline is)/i);
     if (milestoneMatch) {
@@ -575,6 +637,26 @@ export function auditFinancialAndDates(text = '', referenceDate = new Date()) {
         severity: 'critical'
       });
     }
+  }
+
+  if (outsideDateIso && closingDateIso && outsideDateIso < closingDateIso) {
+    issues.push({
+      type: 'timeline_contradiction',
+      title: 'Outside Termination Date Precedes Closing Date',
+      details: `Chronological impossibility: Outside Termination Date (${outsideDateIso}) occurs prior to target Closing Date (${closingDateIso}), enabling bad-faith termination before Closing matures.`,
+      line: outsideDateLine,
+      snippet: `Outside Date: ${outsideDateIso} vs Closing Date: ${closingDateIso}`,
+      severity: 'critical'
+    });
+  } else if (outsideDateIso && effectiveDateIso && outsideDateIso < effectiveDateIso) {
+    issues.push({
+      type: 'timeline_contradiction',
+      title: 'Outside Termination Date Precedes Effective Date',
+      details: `Chronological impossibility: Outside Termination Date (${outsideDateIso}) occurs before Effective Date (${effectiveDateIso}).`,
+      line: outsideDateLine,
+      snippet: `Outside Date: ${outsideDateIso} vs Effective Date: ${effectiveDateIso}`,
+      severity: 'critical'
+    });
   }
 
   // Notice Period Trap check (e.g. long cancellation notice vs immediate cancellation)

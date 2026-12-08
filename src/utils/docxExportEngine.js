@@ -10,6 +10,7 @@ import {
   TableCell,
   WidthType,
   BorderStyle,
+  Header,
   Footer,
   PageNumber
 } from 'docx';
@@ -79,12 +80,13 @@ export async function downloadContractDOCX(contractText, options = {}) {
   const rawLines = contractText.split(/\r?\n/);
   const children = [];
 
-  // Formal Top Caption: Ruled Centered Uppercase Legal Title
+  // Formal Top Caption: Double-Ruled Centered Uppercase Legal Title
   children.push(
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { before: 120, after: 320 },
       border: {
+        top: { style: BorderStyle.SINGLE, size: 12, color: '111111', space: 8 },
         bottom: { style: BorderStyle.DOUBLE, size: 6, color: '111111', space: 8 }
       },
       children: [
@@ -218,7 +220,8 @@ export async function downloadContractDOCX(contractText, options = {}) {
 
     // Centered Uppercase Structural Headers
     const isCenteredHeading = /^(RECITALS|WITNESSETH|AGREEMENT|EXHIBIT\s+[A-Z0-9]+|SCHEDULE\s+[A-Z0-9]+)$/i.test(trimmed)
-      || /^(ARTICLE\s+[0-9IVXLCDM]+|ADDENDUM\s+[A-Z0-9]+)\b/i.test(trimmed);
+      || /^(ARTICLE\s+[0-9IVXLCDM]+|ADDENDUM\s+[A-Z0-9]+)\b/i.test(trimmed)
+      || /^[A-Z][A-Z\s&/()-]+ADDENDUM$/.test(trimmed);
     const isMetaHeader = /^(VIA\s+ELECTRONIC|Date:|TO:|FROM:|RE:|PRINCIPAL\s+(?:SUM|AMOUNT):|INTEREST\s+RATE:)/i.test(trimmed);
     const subsectionMatch = trimmed.match(/^([0-9]+\.[0-9]+|[A-Z]\.[0-9]+)\s+([^.]+?\.)\s*(.*)$/);
     const recitalMatch = trimmed.match(/^(WHEREAS,|NOW,\s*THEREFORE,)\s*(.*)$/);
@@ -318,7 +321,7 @@ export async function downloadContractDOCX(contractText, options = {}) {
 
   flushSignatureTable();
 
-  // Construct Document with 1-inch standard legal margins (1440 twips = 1 inch) and clean page footer
+  // Construct Document with US Letter (8.5x11in), 1-inch legal margins (1440 twips), pages 2+ running header, and page footer
   const doc = new Document({
     title: title,
     subject: `Institutional Legal Agreement — ${jurisdiction}`,
@@ -327,7 +330,12 @@ export async function downloadContractDOCX(contractText, options = {}) {
     sections: [
       {
         properties: {
+          titlePage: true,
           page: {
+            size: {
+              width: 12240,  // 8.5 inches (US Letter)
+              height: 15840  // 11.0 inches (US Letter)
+            },
             margin: {
               top: 1440,
               bottom: 1440,
@@ -335,6 +343,27 @@ export async function downloadContractDOCX(contractText, options = {}) {
               right: 1440
             }
           }
+        },
+        headers: {
+          default: new Header({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                border: {
+                  bottom: { style: BorderStyle.SINGLE, size: 4, color: '888888', space: 4 }
+                },
+                children: [
+                  new TextRun({
+                    text: `${title.toUpperCase()}  |  EXECUTION COPY`,
+                    italics: true,
+                    size: 17, // 8.5pt
+                    font: 'Times New Roman',
+                    color: '555555'
+                  })
+                ]
+              })
+            ]
+          })
         },
         footers: {
           default: new Footer({
