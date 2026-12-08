@@ -20,7 +20,7 @@ import {
 import ContactModal from './components/ContactModal';
 import LegalTrustModal from './components/LegalTrustModal';
 import Nexus3DNode from './components/Nexus3DNode';
-import ContractGuardMasterShowcase from './components/ContractGuardMasterShowcase';
+import ProductWalkthroughPlayer from './components/ProductWalkthroughPlayer';
 import { openSeamlessCheckout } from './utils/checkoutPopup';
 
 export default function App() {
@@ -272,22 +272,22 @@ export default function App() {
         </section>
 
         {/* ========================================================================= */}
-        {/* 2. INTERACTIVE WALKTHROUGH SHOWCASE                                       */}
+        {/* 2. PRODUCT WALKTHROUGH FILM                                               */}
         {/* ========================================================================= */}
         <section id="studio-preview" className="px-6 md:px-12 lg:px-20 max-w-7xl mx-auto mb-24 scroll-mt-20">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-zinc-500">
-              Live Studio Architecture
+            <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-400">
+              73-Second Product Walkthrough
             </span>
             <h2 className="text-3xl md:text-4xl font-normal font-serif text-white mt-2 tracking-tight">
-              Five Verification Engines Under One Roof
+              Watch ContractGuard Audit a Live Agreement
             </h2>
             <p className="text-sm text-zinc-400 mt-2.5 leading-relaxed">
-              See how ContractGuard flags liability carve-out conflicts, silent counterparty edits, and state statutory violations directly in local RAM.
+              See real-time UCC § 3-114 discrepancy detection, unmarked counterparty redlines, liability carve-out riders, and Chrome DevTools confirming 0.0 KB uploaded.
             </p>
           </div>
 
-          <ContractGuardMasterShowcase />
+          <ProductWalkthroughPlayer />
         </section>
 
         {/* ========================================================================= */}
