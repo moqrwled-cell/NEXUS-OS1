@@ -191,11 +191,11 @@ export default function WarRoom() {
   const [selectedTimeZone, setSelectedTimeZone] = useState('ALL'); // 'ALL' | 'EST' | 'CST' | 'MST' | 'PST'
   const [selectedLocation, setSelectedLocation] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'CONTACTED' | 'STARRED'
-  const [cleanBoutiqueOnly, setCleanBoutiqueOnly] = useState(true); // Default ON: 1 clean transactional decision-maker per non-BigLaw domain
+  const [cleanBoutiqueOnly, setCleanBoutiqueOnly] = useState(false); // Default OFF: show full leads directory immediately (toggle ON for 1/domain clean boutique filter)
   const [creatorWaveFilter, setCreatorWaveFilter] = useState('ACTIVE'); // 'ACTIVE' | 'ALL' | 'wave1_partner' | 'wave2_editorial' | 'wave3_community' | 'skip_paid'
 
-  // Selected Outreach Framework (Zero-Link Plain-Text First)
-  const [selectedAngle, setSelectedAngle] = useState('wifioff'); // 'wifioff' | 'teardown' | 'followup_d3' | 'followup_d7' | 'followup_d14'
+  // Selected Outreach Framework (keeps Wi-Fi-Off default + Short Cold Emails + Original templates alongside)
+  const [selectedAngle, setSelectedAngle] = useState('wifioff'); // 'wifioff' | 'teardown' | 'short_trap' | 'short_aba' | 'short_roi' | 'orig_15sec' | 'orig_aba' | 'orig_roi' | 'followup_d3' | 'followup_d7' | 'followup_d14'
 
   // CAN-SPAM Mailing Address (persisted locally)
   const [mailingAddress, setMailingAddress] = useState('');
@@ -321,7 +321,7 @@ export default function WarRoom() {
       setIsAuthenticated(true);
       localStorage.setItem(STORAGE_AUTH_KEY, 'authorized');
       setAuthError('');
-      showToast('Clearance Granted. Clean Boutique Filter is ON by default.');
+      showToast('Clearance Granted. Full leads directory loaded.');
     } else {
       setAuthError('Access Denied: Invalid Security Clearance PIN.');
     }
@@ -425,7 +425,7 @@ export default function WarRoom() {
     return 'transactional';
   };
 
-  // Generate Strict Plain-Text Email Content (No invisible directional markers, zero links on Email 1)
+  // Generate Strict Plain-Text Email Content (Clean signature with email, zero hidden unicode chars)
   const generateEmailData = (lead, type, overrideAngle) => {
     const isCreator = type === 'creators';
     const isAttorney = type === 'attorneys';
@@ -434,7 +434,10 @@ export default function WarRoom() {
     const firmName = isCreator ? lead.firm : (isAttorney ? lead.firm : lead.name);
     const email = lead.email;
     const angle = overrideAngle || selectedAngle;
-    const addressLine = mailingAddress.trim() || '[Your Physical/Business Mailing Address]';
+    const signatureEmail = (autoSendConfig?.replyTo || autoSendConfig?.smtpEmail || 'support@nexus-os.store').trim();
+    const addressBlock = mailingAddress.trim() ? `\n${mailingAddress.trim()}` : '';
+    const signatureBlock = `Mohammed Qaraman\nFounder, Nexus ContractGuard\n${signatureEmail}${addressBlock}`;
+    const signatureWithSite = `Mohammed Qaraman\nFounder, Nexus ContractGuard\n${signatureEmail} | nexus-os.store${addressBlock}`;
 
     let subject = '';
     let body = '';
@@ -443,6 +446,63 @@ export default function WarRoom() {
       const wave = lead.wave || 'wave1_partner';
       const isTeamInbox = /(Team|Network|Editorial)$/i.test((fullName || '').trim()) || fullName.includes('&');
       const greeting = isTeamInbox ? `Hi ${fullName},` : `Hi ${firstName},`;
+
+      if (angle === 'orig_15sec' || angle === 'orig_aba' || angle === 'orig_roi') {
+        // ORIGINAL CREATOR PARTNERSHIP PROPOSAL (Restored alongside)
+        const formalGreeting = `Dear ${(fullName || 'Partner').trim()},`;
+        subject = `Partnership Proposal for ${firmName} — Complimentary License & 40-50% Revenue Share`;
+        body = `${formalGreeting}
+
+I hope this message finds you well. Thank you for the consistently thoughtful education and practical insight you bring to the legal profession through ${firmName}. Because practitioners look to voices they trust before adopting any new legal tool, I wanted to share a partnership proposal with you respectfully.
+
+We built Nexus ContractGuard — a 100% browser-local, air-gapped contract audit and drafting suite engineered strictly for ABA Model Rule 1.6 confidentiality (all processing occurs in local RAM with zero cloud uploads):
+- 15-Second Forensic Review: Detects broken cross-references, missing exhibits, financial mismatches, and liability-cap vs. indemnity traps locally
+- 12 AmLaw 100 U.S. Precedent Templates: Editable Word (.docx) & PDF agreements with state-specific statutory riders (CA/TX/NY/FL)
+- Transparent Lifetime Licensing: One-time $199 Solo / $299 5-Seat Firm license with zero recurring SaaS subscriptions
+
+Proposed Collaboration Terms:
+1. Complimentary Review License: I would be pleased to send you a full lifetime key immediately so you can audit the tool yourself (including verifying in your browser Network Tab that zero bytes leave your machine). There is no pressure or obligation to cover it unless it earns your confidence.
+2. Creator Revenue Share: If you choose to recommend or review it for ${firmName}'s audience, we provide a dedicated 40%-50% affiliate share ($80-$150 per lifetime license).
+
+You are also welcome to inspect the live sandbox without signing up at:
+nexus-os.store/demo
+
+May I send over a complimentary lifetime license key for your evaluation? Thank you very much for your time and consideration.
+
+With sincere respect,
+${signatureWithSite}`;
+        return { name: fullName, firstName, firmName, email, subject, body, wave };
+      }
+
+      if (angle === 'short_trap' || angle === 'short_aba' || angle === 'short_roi') {
+        // SHORT CREATOR PITCH (Respects Wave 2 zero-affiliate rule)
+        if (wave === 'wave2_editorial') {
+          subject = `quick demo tip: offline contract audit tool (runs with Wi-Fi off)`;
+          body = `${greeting}
+
+I built a 100% browser-local contract audit tool for solo/boutique attorneys ($199 one-time, zero cloud, zero LLM APIs) that still audits a .docx after you turn Wi-Fi physically off.
+
+It flags traps like a $50k liability cap overriding a $5M indemnity or UCC 3-114 word-vs-number typos in seconds.
+
+Happy to send a complimentary review key or a 45-second Wi-Fi-off screen clip for ${firmName} — zero strings attached.
+
+Best,
+${signatureWithSite}`;
+        } else {
+          subject = `free offline contract audit key for ${firmName}?`;
+          body = `${greeting}
+
+I built ContractGuard — a 100% browser-local contract QA tool for solo/boutique lawyers ($199 one-time, works with Wi-Fi off, zero cloud uploads) that catches liability-cap vs. indemnity traps and broken citations in seconds.
+
+Would you like a free lifetime key to test it yourself? If you like it, we also offer a 40-50% lifetime partner share ($80-$150/sale) for ${firmName}'s audience — zero obligation.
+
+Live no-signup sandbox: nexus-os.store/demo
+
+Best,
+${signatureWithSite}`;
+        }
+        return { name: fullName, firstName, firmName, email, subject, body, wave };
+      }
 
       if (wave === 'wave2_editorial') {
         // WAVE 2 EDITORIAL JOURNALISTS (Bob Ambrogi, Richard Tromans) — pure editorial pitch only
@@ -455,9 +515,7 @@ Quick bump in case this got buried — happy to send a complimentary review key 
 Zero strings attached, and thanks for your coverage of the space.
 
 Best,
-Mohammed Qaraman
-Founder, Nexus ContractGuard
-${addressLine}`;
+${signatureBlock}`;
         } else {
           subject = `story/demo pitch: contract audit tool that runs with Wi-Fi turned off`;
           body = `${greeting}
@@ -469,9 +527,7 @@ It checks closing drafts locally for cross-clause traps like a $50k aggregate li
 Happy to send a complimentary review key (or a 45-second Wi-Fi-off Chrome DevTools screen capture) if you would like to stress-test it for ${firmName}. No strings attached.
 
 Best,
-Mohammed Qaraman
-Founder, Nexus ContractGuard
-${addressLine}`;
+${signatureBlock}`;
         }
         return { name: fullName, firstName, firmName, email, subject, body, wave };
       }
@@ -485,8 +541,7 @@ ${addressLine}`;
 Quick follow-up — would a free 15-minute live "Wi-Fi-Off Contract Trap Teardown" or a complimentary review key for your team be useful for ${firmName}'s audience? Happy to send a 45-second clip first.
 
 Best,
-Mohammed Qaraman
-${addressLine}`;
+${signatureBlock}`;
         } else {
           subject = `live offline contract-trap teardown for ${firmName}?`;
           body = `${greeting}
@@ -498,9 +553,7 @@ It catches deterministic closing defects in under a second (like a $50k liabilit
 Would you be open to a complimentary review key for your team — or co-hosting a free "Contract Trap Teardown" resource for ${firmName} members? No obligation unless it earns your trust.
 
 Best,
-Mohammed Qaraman
-Founder, Nexus ContractGuard
-${addressLine}`;
+${signatureBlock}`;
         }
         return { name: fullName, firstName, firmName, email, subject, body, wave };
       }
@@ -515,8 +568,7 @@ Note: This contact is flagged as Skip in the $0 sprint (paid sponsorship or ente
 If reaching out later, request their editorial/directory submission guidelines rather than pitching an unpaid affiliate split.
 
 Best,
-Mohammed Qaraman
-${addressLine}`;
+${signatureBlock}`;
         return { name: fullName, firstName, firmName, email, subject, body, wave };
       }
 
@@ -528,27 +580,22 @@ ${addressLine}`;
 Quick bump on this — happy to send over a 45-second screen recording showing it catch a $5M indemnity / $50k cap conflict with Wi-Fi turned off, plus a free lifetime key to test yourself. Worth a look?
 
 Best,
-Mohammed Qaraman
-${addressLine}`;
+${signatureBlock}`;
       } else {
         subject = `free offline contract trap tool for ${firmName} readers?`;
         body = `${greeting}
 
-[Add 1 genuine sentence referencing a recent ${firmName} post, course, or episode on contracts or solo tech.]
-
-I built a 100% browser-local contract audit tool for solo and boutique attorneys — zero cloud uploads, works with Wi-Fi physically turned off, and catches deterministic traps like a $50k liability cap gutting a $5M indemnity or UCC 3-114 word-vs-number typos in under a second. One-time $199/$299 lifetime license (no SaaS subscription).
+I follow ${firmName}'s practical work for independent attorneys and built a 100% browser-local contract audit tool for solo and boutique counsel — zero cloud uploads, works with Wi-Fi physically turned off, and catches deterministic traps like a $50k liability cap gutting a $5M indemnity or UCC 3-114 word-vs-number typos in under a second. One-time $199/$299 lifetime license (no SaaS subscription).
 
 Would you like a free lifetime key to tear it apart yourself (Chrome DevTools Network tab open, Wi-Fi off)? If it earns your trust, I would love to co-brand a free "Contract Trap Audit" for ${firmName} readers and set you up on a 40-50% lifetime Whop partner share ($80-$150/sale) — zero obligation if it is not a fit.
 
 Best,
-Mohammed Qaraman
-Founder, Nexus ContractGuard
-${addressLine}`;
+${signatureBlock}`;
       }
       return { name: fullName, firstName, firmName, email, subject, body, wave };
     }
 
-    // ATTORNEY & BOUTIQUE FIRM OUTREACH (Strict Plain-Text, Zero Links on Email 1, No Fake Managing Partner Greeting)
+    // ATTORNEY & BOUTIQUE FIRM OUTREACH
     const specialtyLabel = formatSpecialtyShort(lead.specialty);
     const isVerifiedManagingOrFounding = /Managing Partner|Founding Partner|Principal Attorney/i.test(lead.title || '');
     const firmLeadLine = isVerifiedManagingOrFounding
@@ -562,8 +609,7 @@ ${addressLine}`;
 Quick bump on this — happy to send over the 45-second Wi-Fi-off clip if you want to see how it catches cap-vs-indemnity conflicts locally. No pitch.
 
 Best,
-Mohammed Qaraman
-${addressLine}`;
+${signatureBlock}`;
     } else if (angle === 'followup_d7') {
       subject = `Re: offline contract check (no cloud)`;
       body = `Hi ${firstName},
@@ -571,8 +617,7 @@ ${addressLine}`;
 Last note before I get out of your inbox. Most solo and boutique counsel I speak with assume "local" still phones home to an API; the 45-second clip shows Chrome's Network tab at 0 bytes with Airplane Mode on while auditing a .docx. Want me to send it?
 
 Best,
-Mohammed Qaraman
-${addressLine}`;
+${signatureBlock}`;
     } else if (angle === 'followup_d14') {
       subject = `Re: offline contract check (no cloud)`;
       body = `Hi ${firstName},
@@ -580,8 +625,245 @@ ${addressLine}`;
 Assuming your current contract review workflow has this covered, so I will close the loop here. Reach out anytime if you ever want a zero-cloud second set of eyes on closing drafts.
 
 Best,
-Mohammed Qaraman
-${addressLine}`;
+${signatureBlock}`;
+    } else if (angle === 'short_trap') {
+      // SHORT COLD EMAIL 1: HIDDEN LIABILITY TRAP (~65 words, crisp & email-ready)
+      if (isAttorney) {
+        subject = `quick check on ${firmName} closing drafts`;
+        body = `Hi ${firstName},
+
+Late-night redlines make it easy to miss a $50k liability cap quietly overriding a $5M indemnity or a $250k vs. $205k typo.
+
+I built ContractGuard — a 100% offline browser tool (runs in local RAM with Wi-Fi off, zero cloud uploads) that flags those closing traps in seconds. One-time $199 lifetime license, no subscription.
+
+Free 3-audit sandbox (no signup): nexus-os.store/demo
+
+Worth a 30-second look?
+
+Best,
+${signatureWithSite}
+(Not relevant? Reply "pass" anytime.)`;
+      } else {
+        subject = `offline contract QA for ${firmName}`;
+        body = `Hi ${firstName},
+
+Manual redlines under deadline pressure often miss cross-clause traps — like a $50k aggregate cap gutting a $5M indemnity or broken section citations.
+
+ContractGuard audits closing drafts 100% locally in browser RAM (zero cloud uploads, supports ABA Rule 1.6) and exports Word (.docx) fix riders in seconds. One-time $299 covers a 5-seat suite at ${firmName} — no annual renewals.
+
+Instant no-signup test: nexus-os.store/demo
+
+Open to a 30-second look?
+
+Best,
+${signatureWithSite}
+(Not relevant? Reply "pass" anytime.)`;
+      }
+    } else if (angle === 'short_aba') {
+      // SHORT COLD EMAIL 2: ZERO-CLOUD ABA RULE 1.6 (~62 words)
+      if (isAttorney) {
+        subject = `offline alternative to cloud contract AI`;
+        body = `Hi ${firstName},
+
+With state bars warning attorneys about client data in cloud AI tools, I built the opposite: ContractGuard runs 100% inside browser RAM — flip Wi-Fi off and it still audits a .docx in seconds.
+
+Zero servers, zero LLM APIs, one-time $199 lifetime license.
+
+Try it offline (no signup): nexus-os.store/demo
+
+Want a quick 45-second Wi-Fi-off demo clip?
+
+Best,
+${signatureWithSite}
+(Not relevant? Reply "pass" anytime.)`;
+      } else {
+        subject = `zero-cloud ABA Rule 1.6 contract review for ${firmName}`;
+        body = `Hi ${firstName},
+
+State bar ethics panels are cracking down on associates pasting client drafts into cloud AI tools.
+
+ContractGuard runs 100% locally in workstation RAM — flip Wi-Fi off and it still flags liability-cap traps, missing exhibits, and numeric mismatches in seconds. One-time $299 covers 5 seats at ${firmName}, forever.
+
+Test a sample draft (no signup): nexus-os.store/demo
+
+Worth a quick look?
+
+Best,
+${signatureWithSite}
+(Not relevant? Reply "pass" anytime.)`;
+      }
+    } else if (angle === 'short_roi') {
+      // SHORT COLD EMAIL 3: $199 / $299 ONE-TIME VS SAAS (~62 words)
+      if (isAttorney) {
+        subject = `$199 one-time vs $1,800/yr contract review`;
+        body = `Hi ${firstName},
+
+Most contract review tools charge solo attorneys $1,800+/year and upload privileged drafts to the cloud.
+
+ContractGuard is a one-time $199 lifetime license that runs 100% offline in browser RAM — catching liability cap overrides, numeric typos, and broken citations in seconds, plus 1-click Word (.docx) fix riders.
+
+Test it free (no card or signup): nexus-os.store/demo
+
+Worth a quick spin?
+
+Best,
+${signatureWithSite}
+(Not relevant? Reply "pass" anytime.)`;
+      } else {
+        subject = `$299 one-time (5 seats) for ${firmName} contract QA`;
+        body = `Hi ${firstName},
+
+Instead of paying $1,500-$2,500/year per seat for cloud legal tools, ContractGuard gives ${firmName} a 5-attorney lifetime license for a single $299 payment.
+
+It runs 100% locally in RAM (zero cloud uploads), audits closing drafts in seconds, and exports partner-ready Word (.docx) riders and PDF certificates.
+
+No-signup test sandbox: nexus-os.store/demo
+
+Open to trying it on a redacted draft?
+
+Best,
+${signatureWithSite}
+(Not relevant? Reply "pass" anytime.)`;
+      }
+    } else if (angle === 'orig_15sec') {
+      // ORIGINAL ANGLE 1: 15-SECOND CLOSING AUDIT (Restored alongside)
+      if (isAttorney) {
+        subject = `quick question re: hidden liability shifts in closing drafts`;
+        body = `Hi ${firstName},
+
+When an opposing counsel subtly slips a unilateral indemnity expansion or an uncarved consequential damages waiver into a 45-page closing revision at 11 PM, traditional redlines often bury it.
+
+We built ContractGuard to catch what human eyes miss under closing fatigue: an air-gapped forensic engine that flags cross-clause liability shifts, broken citations, and exhibit mismatches in 15 seconds.
+
+100% Local in your workstation RAM — zero cloud telemetry, strictly engineered for ABA Model Rule 1.6 confidentiality. No client data ever touches an external server or LLM.
+
+Instead of recurring $1,800/yr enterprise subscriptions, we offer a single lifetime perpetual license ($199).
+
+Test a sample agreement in our zero-network sandbox (no signup or card needed):
+nexus-os.store/demo
+
+Would you be opposed to a 30-second run before your next closing?
+
+Best regards,
+${signatureWithSite}
+ABA Model Rule 1.6 Aligned | 100% Local In-RAM`;
+      } else {
+        subject = `subpoena-proof agreement audits & associate redline risks at ${firmName}`;
+        body = `Hi ${firstName},
+
+State bar ethics panels nationwide are actively scrutinizing client confidentiality leaks caused by associates pasting sensitive draft agreements into cloud-hosted tools.
+
+At the same time, manual review of complex commercial indemnities and cross-default clauses remains one of the largest unbilled cost centers for transactional teams.
+
+We engineered ContractGuard Enterprise as an on-premise, air-gapped audit engine for boutique practices:
+- 15-Second Forensic Diligence: Scans 50-page agreements for hidden cross-clause liability transfers and missing schedules.
+- Absolute Privilege Shield: Executes 100% in browser RAM. Zero network traffic, zero third-party subpoena risk.
+- Court-Ready Deliverables: 1-click Word (.docx) amendment riders + partner diligence certificates.
+
+We replace $2,000/yr per-seat subscriptions with a 5-Attorney Firm Suite for a one-time $299 lifetime license.
+
+Run a test audit in our instant sandbox (no registration):
+nexus-os.store/demo
+
+Open to a 1-minute test to see how it shields ${firmName}'s deal velocity?
+
+Best regards,
+${signatureWithSite}
+ABA Model Rule 1.6 Aligned | Zero Network Transmission`;
+      }
+    } else if (angle === 'orig_aba') {
+      // ORIGINAL ANGLE 2: ABA MODEL RULE 1.6 (Restored alongside)
+      if (isAttorney) {
+        subject = `state bar cloud AI warning & ${firmName}`;
+        body = `Hi ${firstName},
+
+With state bar ethics committees nationwide issuing formal warnings regarding client data leaks into public cloud AI, transactional counsel face an exhausting dilemma:
+
+Either spend late nights manually cross-referencing multi-version indemnification clauses and defined terms, or risk privileged client exposure on third-party cloud servers.
+
+We engineered ContractGuard to eliminate this ABA Model Rule 1.6 conflict entirely: an air-gapped forensic audit engine that runs 100% locally in your browser RAM with zero network transmission. No client data ever touches an external server, remote API, or LLM.
+
+It audits 40-page agreements in 15 seconds across 4 forensic engines, catches numerical mismatches and broken cross-references, and exports court-ready Word (.docx) amendment riders and signed Pre-Signing Diligence Certificates (.pdf).
+
+Instead of recurring $1,800/year subscriptions, we offer a single lifetime perpetual license ($199) with all upcoming feature releases included forever.
+
+Test a sample agreement in our zero-network sandbox (no signup or card needed):
+nexus-os.store/demo
+
+Would you be opposed to a 60-second test to see how it flags cross-clause shifts before your next closing?
+
+Best regards,
+${signatureWithSite}
+ABA Model Rule 1.6 Aligned | 100% Local In-RAM`;
+      } else {
+        subject = `firm-wide ABA Model Rule 1.6 compliance & review efficiency at ${firmName}`;
+        body = `Hi ${firstName},
+
+Ensuring that associates review complex commercial agreements under strict ABA Model Rule 1.6 confidentiality has become a critical liability priority at ${firmName}.
+
+With state bar advisories nationwide warning firms about third-party subpoena risks and cloud LLM data retention, associates who quietly paste client drafts into web tools create severe malpractice and privilege waiver exposure.
+
+We engineered ContractGuard specifically for boutique transactional practices: an on-premise, zero-network forensic audit engine. It empowers your transactional team to catch broken citations, missing exhibits, and hidden liability shifts in 15 seconds — running 100% locally in workstation RAM with zero external server connection.
+
+Unlike legacy enterprise platforms that charge $1,800/year per seat, we provide a 5-Attorney Law Firm Suite for a single one-time payment of $299, with all upcoming engine updates and statutory codex upgrades included forever.
+
+Every audit generates an AmLaw 100 Pre-Signing Diligence Certificate (.pdf) and an editable Word (.docx) amendment rider for partner sign-off.
+
+Your team can test our live offline sandbox with any redacted agreement (no signup or card required):
+nexus-os.store/demo
+
+Would you be open to seeing how our air-gapped forensic radar protects ${firmName}'s client privilege while accelerating review speed?
+
+Best regards,
+${signatureWithSite}
+ABA Model Rule 1.6 Aligned | Zero Network Transmission`;
+      }
+    } else if (angle === 'orig_roi') {
+      // ORIGINAL ANGLE 3: ANTI-SAAS $199/$299 ROI (Restored alongside)
+      if (isAttorney) {
+        subject = `eliminating $1,800/yr contract software fees for ${firmName}`;
+        body = `Hi ${firstName},
+
+Most legal tech vendors charge transactional solo attorneys $150 to $200 every single month ($1,800+/year) — only to route your confidential client drafts through third-party cloud servers with annual price hikes.
+
+We built ContractGuard with an anti-SaaS philosophy: a one-time perpetual lifetime license ($199) that runs 100% locally in your workstation RAM with zero cloud telemetry.
+
+What you get:
+- 15-Second Forensic Diligence: Audits 40-page agreements for broken cross-references, missing exhibits, and numerical discrepancies.
+- Court-Ready Deliverables: Instant 1-click Microsoft Word (.docx) amendment rider export + signed Pre-Signing Diligence Certificate (.pdf) for client closing binders.
+- Continuous Evolution Included: All future statutory rules, engine upgrades, and feature releases are included forever with zero monthly renewals.
+- 100% Air-Gapped Security: Engineered to support ABA Model Rule 1.6 confidentiality standards nationwide.
+
+Take the 15-second test drive right now (zero friction, no account, no credit card):
+nexus-os.store/demo
+
+Worth a quick test to see if it can replace your recurring contract review tools?
+
+Best regards,
+${signatureWithSite}
+ABA Model Rule 1.6 Aligned | 100% Local In-RAM`;
+      } else {
+        subject = `eliminating recurring transactional software seat costs at ${firmName}`;
+        body = `Hi ${firstName},
+
+Between Lexis, Thomson Reuters, and emerging cloud AI vendors charging $1,500-$2,500 per attorney annually, boutique firm transactional software budgets have gotten out of hand.
+
+ContractGuard provides an enterprise-grade alternative: a 5-Attorney Law Firm Suite for a single one-time payment of $299. No subscriptions, no per-seat annual renewals, and continuous engine evolution with all future feature releases included forever.
+
+How it protects ${firmName}:
+1. 100% Air-Gapped: Runs in local workstation RAM. Zero network transmission means strong support for ABA Model Rule 1.6 and zero cloud discovery subpoena risk.
+2. 15-Second Forensic QC: Audits complex agreements for broken cross-references, undefined capitalized terms, and hidden cross-clause liability shifts before partner sign-off.
+3. Partner-Ready Deliverables: Instant 1-click Microsoft Word (.docx) amendment rider export + signed Pre-Signing Diligence Certificates (.pdf) for client closing binders.
+
+Your transactional team can run a live 15-second test drive right now (zero signup, zero card):
+nexus-os.store/demo
+
+Open to seeing how ${firmName} can eliminate recurring contract review fees while upgrading turnaround speed?
+
+Best regards,
+${signatureWithSite}
+ABA Model Rule 1.6 Aligned | Zero Network Transmission`;
+      }
     } else if (angle === 'teardown') {
       // FRAMEWORK B: FREE ANONYMIZED CLOSING-DRAFT TEARDOWN (Zero Links on Email 1)
       subject = `${firmName} — quick contract QA idea`;
@@ -594,11 +876,10 @@ I am testing a local, zero-cloud contract QA checker engineered to support ABA M
 If you have an old redacted/anonymized agreement, I would be glad to send you a 1-page sample defect checklist or a no-signup test link you can run offline yourself. Worth a quick look?
 
 Best,
-Mohammed Qaraman
-${addressLine}
+${signatureBlock}
 (Not relevant? Reply "pass" anytime and I will not follow up.)`;
     } else {
-      // FRAMEWORK A (DEFAULT / RECOMMENDED): THE 45-SECOND WI-FI-OFF TEST (Zero Links on Email 1)
+      // FRAMEWORK A (DEFAULT): THE 45-SECOND WI-FI-OFF TEST (Zero Links on Email 1)
       subject = `offline contract check (no cloud)`;
       body = `Hi ${firstName},
 
@@ -609,8 +890,7 @@ I built a small deterministic tool that runs 100% inside browser RAM — you can
 Mind if I send a 45-second screen recording of it catching a $5M indemnity / $50k cap conflict offline?
 
 Best,
-Mohammed Qaraman
-${addressLine}
+${signatureBlock}
 (Not relevant? Just reply "pass" and I will not follow up.)`;
     }
 
@@ -1040,26 +1320,26 @@ ${addressLine}
             <div className="space-y-2.5 max-w-2xl">
               <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
                 <ShieldCheck className="w-4 h-4" />
-                Zero-Link Reply-First Outbound Protocol
+                War Room Outbound Command Center
               </div>
               <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                1 Contact Per Firm Domain · Plain Text · Zero Links on Email 1
+                {leadsData.attorneys.length.toLocaleString()} Attorneys · {leadsData.firms.length.toLocaleString()} Law Firms · {leadsData.creators.length} Creators
               </h2>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Clean Boutique Filter strips 54 BigLaw domains, litigators, non-buying associates/counsel, generic role inboxes, non-U.S. URLs, and mismatched scraper rows — leaving <strong className="text-emerald-300">{combinedCleanBoutiqueCount} clean transactional decision-makers (1 per firm)</strong> plus <strong className="text-amber-300">{activeCreatorsCount} active legal creators/journalists</strong>. Cap daily sends at 15-20/day and send links only after a reply.
+                Showing your full leads directory by default (<strong className="text-emerald-300">{(leadsData.attorneys.length + leadsData.firms.length + leadsData.creators.length).toLocaleString()} total contacts</strong>). You can optionally toggle <strong className="text-cyan-300">Clean Boutique Filter</strong> below anytime to narrow down to <strong className="text-emerald-300">{combinedCleanBoutiqueCount} clean transactional decision-makers (1 per firm)</strong>.
               </p>
 
-              {/* CAN-SPAM Physical Mailing Address Input */}
+              {/* Optional Footer Mailing Address Input */}
               <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-2">
                 <label htmlFor="canspam-address" className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
-                  CAN-SPAM Footer Address:
+                  Optional Footer Address:
                 </label>
                 <input
                   id="canspam-address"
                   type="text"
                   value={mailingAddress}
                   onChange={(e) => handleAddressChange(e.target.value)}
-                  placeholder="Enter your business/PO mailing address (auto-inserted into templates)"
+                  placeholder="Optional business/PO address (left blank = omitted cleanly from signature)"
                   className="flex-1 bg-[#030712]/80 border border-white/15 focus:border-emerald-400 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none"
                 />
               </div>
@@ -1106,78 +1386,108 @@ ${addressLine}
         />
 
         {/* Outreach Framework Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#081224] border border-emerald-500/30 shadow-lg">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse ml-1" />
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
-              Active Plain-Text Framework:
+        <div className="p-3.5 rounded-2xl bg-[#081224] border border-emerald-500/30 shadow-lg space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse ml-1" />
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5 text-amber-400" />
+                Active Email Template:
+              </span>
+            </div>
+            <span className="text-[11px] font-mono text-slate-400">
+              Signature Email: <span className="text-emerald-300">{(autoSendConfig?.replyTo || autoSendConfig?.smtpEmail || 'support@nexus-os.store').trim()}</span>
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {activeTab === 'creators' ? (
-              <>
+          {activeTab === 'creators' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => {
+                  setSelectedAngle('wifioff');
+                  showToast('Creator Wave Auto-Routing Active (Wave 2 Press gets zero affiliate mention).');
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  selectedAngle === 'wifioff' || selectedAngle === 'teardown'
+                    ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                Auto-Routed Pitch (By Wave)
+              </button>
+              <button
+                onClick={() => {
+                  setSelectedAngle('short_trap');
+                  showToast('Switched to Short Creator Pitch (~65 words).');
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  selectedAngle.startsWith('short_')
+                    ? 'bg-cyan-400 text-slate-950 shadow-md shadow-cyan-400/30'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                Short Creator Pitch
+              </button>
+              <button
+                onClick={() => {
+                  setSelectedAngle('orig_15sec');
+                  showToast('Switched to Original Creator Partnership Proposal.');
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  selectedAngle.startsWith('orig_')
+                    ? 'bg-indigo-400 text-slate-950 shadow-md shadow-indigo-400/30'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                Original Partnership Proposal
+              </button>
+              <button
+                onClick={() => {
+                  setSelectedAngle('followup_d3');
+                  showToast('Switched to Creator Follow-Up.');
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  selectedAngle.startsWith('followup_')
+                    ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                Day 5 Follow-Up
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {/* Row 1: Zero-Link Reply-First + Follow-Ups */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400/90 w-28 shrink-0">
+                  Zero-Link &amp; Seq:
+                </span>
                 <button
                   onClick={() => {
                     setSelectedAngle('wifioff');
-                    showToast('Creator Wave Auto-Routing Active: Wave 2 Press gets ZERO affiliate mention.');
+                    showToast('Framework A: 45-Second Wi-Fi-Off Test (Default · Clean Signature + Email)');
                   }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    !selectedAngle.startsWith('followup_')
-                      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
-                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                  title="Automatically routes Wave 1 (Partner), Wave 2 (Editorial — no affiliate), and Wave 3 (Community)"
-                >
-                  <span>Auto-Routed Initial Pitch (By Wave)</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setSelectedAngle('followup_d3');
-                    showToast('Switched to Creator Follow-Up (respects Wave 2 zero-affiliate rule).');
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    selectedAngle.startsWith('followup_')
-                      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30'
-                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <span>Day 5 Follow-Up</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={() => {
-                    setSelectedAngle('wifioff');
-                    showToast('Framework A: 45-Second Wi-Fi-Off Test (Zero links on Email 1)');
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     selectedAngle === 'wifioff'
                       ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
-                  title="Zero links on Email 1 — asks permission to send a 45-second Wi-Fi-off proof clip"
                 >
-                  <span>Framework A: 45s Wi-Fi-Off Test (Default)</span>
+                  45s Wi-Fi-Off Test (Default)
                 </button>
-
                 <button
                   onClick={() => {
                     setSelectedAngle('teardown');
-                    showToast('Framework B: Free Anonymized Closing-Draft Teardown (Zero links on Email 1)');
+                    showToast('Framework B: Free Anonymized Closing-Draft Teardown');
                   }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     selectedAngle === 'teardown'
                       ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
-                  title="Offers a 1-page sample defect checklist or no-signup offline test link"
                 >
-                  <span>Framework B: Free Anonymized Teardown</span>
+                  Free Anonymized Teardown
                 </button>
-
                 <button
                   onClick={() => {
                     setSelectedAngle('followup_d3');
@@ -1189,9 +1499,8 @@ ${addressLine}
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <span>Day 3 Bump</span>
+                  Day 3 Bump
                 </button>
-
                 <button
                   onClick={() => {
                     setSelectedAngle('followup_d7');
@@ -1203,9 +1512,8 @@ ${addressLine}
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <span>Day 7 Proof</span>
+                  Day 7 Proof
                 </button>
-
                 <button
                   onClick={() => {
                     setSelectedAngle('followup_d14');
@@ -1217,11 +1525,103 @@ ${addressLine}
                       : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <span>Day 14 Breakup</span>
+                  Day 14 Breakup
                 </button>
-              </>
-            )}
-          </div>
+              </div>
+
+              {/* Row 2: Short Marketing Cold Emails (Fast-Read) */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400/90 w-28 shrink-0">
+                  Short Emails:
+                </span>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('short_trap');
+                    showToast('Short Cold Email: Liability Cap Trap (~65 words)');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'short_trap'
+                      ? 'bg-cyan-400 text-slate-950 shadow-md shadow-cyan-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  Short: Liability Trap
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('short_aba');
+                    showToast('Short Cold Email: Zero-Cloud Rule 1.6 (~62 words)');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'short_aba'
+                      ? 'bg-cyan-400 text-slate-950 shadow-md shadow-cyan-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  Short: Zero-Cloud Rule 1.6
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('short_roi');
+                    showToast('Short Cold Email: $199/$299 Lifetime vs SaaS (~62 words)');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'short_roi'
+                      ? 'bg-cyan-400 text-slate-950 shadow-md shadow-cyan-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  Short: $199 Lifetime vs SaaS
+                </button>
+              </div>
+
+              {/* Row 3: Original Templates (Kept Alongside) */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-indigo-300/90 w-28 shrink-0">
+                  Original Full:
+                </span>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('orig_15sec');
+                    showToast('Original Template: 15-Second Closing Audit');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'orig_15sec'
+                      ? 'bg-indigo-400 text-slate-950 shadow-md shadow-indigo-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  Original: 15-Sec Audit
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('orig_aba');
+                    showToast('Original Template: ABA Model Rule 1.6');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'orig_aba'
+                      ? 'bg-indigo-400 text-slate-950 shadow-md shadow-indigo-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  Original: ABA Rule 1.6
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedAngle('orig_roi');
+                    showToast('Original Template: Anti-SaaS Lifetime ROI');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    selectedAngle === 'orig_roi'
+                      ? 'bg-indigo-400 text-slate-950 shadow-md shadow-indigo-400/30'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  Original: Anti-SaaS ROI
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Navigation Tabs & Filters */}
@@ -1721,23 +2121,45 @@ ${addressLine}
             </div>
 
             {/* Angle Switcher inside Modal */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-black/40 border border-white/10 mb-4 text-xs">
-              <span className="text-[10px] font-mono text-slate-400 uppercase font-bold px-1">
-                Framework:
-              </span>
+            <div className="p-2.5 rounded-2xl bg-black/40 border border-white/10 mb-4 text-xs space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-mono text-slate-400 uppercase font-bold px-1">
+                  Template:
+                </span>
                 {previewModalLead.type === 'creators' ? (
                   <>
                     <button
                       type="button"
                       onClick={() => setSelectedAngle('wifioff')}
                       className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-                        !selectedAngle.startsWith('followup_')
+                        selectedAngle === 'wifioff' || selectedAngle === 'teardown'
                           ? 'bg-amber-400 text-slate-950'
                           : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
                       Auto-Routed Pitch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('short_trap')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle.startsWith('short_')
+                          ? 'bg-cyan-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Short Pitch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('orig_15sec')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle.startsWith('orig_')
+                          ? 'bg-indigo-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Original Proposal
                     </button>
                     <button
                       type="button"
@@ -1762,7 +2184,7 @@ ${addressLine}
                           : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
-                      A: 45s Wi-Fi-Off
+                      45s Wi-Fi-Off
                     </button>
                     <button
                       type="button"
@@ -1773,7 +2195,73 @@ ${addressLine}
                           : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
-                      B: Teardown
+                      Teardown
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('short_trap')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'short_trap'
+                          ? 'bg-cyan-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Short: Trap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('short_aba')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'short_aba'
+                          ? 'bg-cyan-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Short: 1.6
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('short_roi')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'short_roi'
+                          ? 'bg-cyan-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Short: ROI
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('orig_15sec')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'orig_15sec'
+                          ? 'bg-indigo-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Orig: 15s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('orig_aba')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'orig_aba'
+                          ? 'bg-indigo-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Orig: 1.6
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAngle('orig_roi')}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                        selectedAngle === 'orig_roi'
+                          ? 'bg-indigo-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      Orig: ROI
                     </button>
                     <button
                       type="button"
@@ -1845,11 +2333,11 @@ ${addressLine}
                     </pre>
                   </div>
 
-                  {/* Deliverability & CAN-SPAM Hygiene Strip */}
+                  {/* Deliverability & Signature Hygiene Strip */}
                   <div className="p-3 rounded-xl bg-slate-900/90 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-emerald-300">
                     <span className="flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5" />
-                      0 Links on Email 1
+                      Plain-Text SMTP Safe
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5" />
@@ -1857,11 +2345,11 @@ ${addressLine}
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5" />
-                      CAN-SPAM Opt-Out + Address
+                      Signature + Email Ready
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5" />
-                      1 Contact / Firm Domain
+                      Permanent Duplicate Shield
                     </span>
                   </div>
 
