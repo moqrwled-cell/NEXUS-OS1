@@ -213,8 +213,9 @@ export default function WarRoom() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
 
-  // Contacted & Starred Local Storage Records
+  // Contacted & Starred Local Storage Records (with cross-tab email-level deduplication)
   const [contactedMap, setContactedMap] = useState({});
+  const [daemonSentEmails, setDaemonSentEmails] = useState([]);
   const [starredSet, setStarredSet] = useState(new Set());
 
   // UI Toasts & Modal
@@ -614,16 +615,38 @@ ${addressLine}
     return { name: fullName, firstName, firmName, email, subject, body };
   };
 
-  // 1-Click Direct Auto-Send Action (via War Room Serverless Relay)
+  // Normalized email set across BOTH localStorage records and Local PC permanent disk ledger
+  const contactedEmailSet = useMemo(() => {
+    const set = new Set();
+    daemonSentEmails.forEach((em) => set.add(String(em).trim().toLowerCase()));
+    Object.values(contactedMap).forEach((rec) => {
+      if (rec?.email) set.add(String(rec.email).trim().toLowerCase());
+    });
+    const allLists = [...leadsData.attorneys, ...leadsData.firms, ...leadsData.creators];
+    for (const row of allLists) {
+      if (contactedMap[row.id] && row.email) {
+        set.add(String(row.email).trim().toLowerCase());
+      }
+    }
+    return set;
+  }, [contactedMap, daemonSentEmails, leadsData]);
+
+  // 1-Click Direct Auto-Send Action (via Local PC Daemon with Permanent Disk Deduplication)
   const handleDirectAutoSend = async (lead, type, overrideAngle) => {
+    const cleanEmail = String(lead.email || '').trim().toLowerCase();
+    if (contactedEmailSet.has(cleanEmail)) {
+      showToast(`Duplicate blocked: ${cleanEmail} was already emailed previously.`);
+      return;
+    }
     if (!isAutoSendConfigured(autoSendConfig)) {
-      showToast('Set up Gmail Apps Script, Brevo, or Resend in the Autopilot panel above first.');
+      showToast('Start Local PC Mailer (local-mailer/Start_WarRoom_Local_Mailer.bat) first.');
       return;
     }
     const activeAngle = overrideAngle || selectedAngle;
     const { name, email, subject, body } = generateEmailData(lead, type, activeAngle);
     setSendingLeadId(lead.id);
     const res = await sendEmailViaRelay(autoSendConfig, {
+      leadId: lead.id,
       to: email,
       toName: name,
       subject,
@@ -632,9 +655,10 @@ ${addressLine}
     setSendingLeadId(null);
     if (res.ok) {
       toggleContacted(lead.id, true);
+      setDaemonSentEmails((prev) => (prev.includes(cleanEmail) ? prev : [...prev, cleanEmail]));
       showToast(`Auto-sent to ${name} <${email}> via ${res.provider}!`);
     } else {
-      showToast(`Send failed for ${email}: ${res.error}`);
+      showToast(`${res.duplicate ? 'Duplicate blocked' : 'Send failed'} (${email}): ${res.error}`);
     }
   };
 
@@ -709,7 +733,7 @@ ${addressLine}
 
       const matchesLoc = selectedLocation === 'ALL' || item.state === selectedLocation;
 
-      const isContacted = Boolean(contactedMap[item.id]);
+      const isContacted = Boolean(contactedMap[item.id]) || contactedEmailSet.has(String(item.email || '').trim().toLowerCase());
       const isStarred = starredSet.has(item.id);
 
       let matchesStatus = true;
@@ -1043,15 +1067,15 @@ ${addressLine}
           </div>
         </div>
 
-        {/* Autopilot Drip Auto-Sender Panel */}
+        {/* Local PC Auto-Sender Engine */}
         <WarRoomAutoSender
           filteredLeads={filteredLeads}
           activeTab={activeTab}
           selectedAngle={selectedAngle}
           contactedMap={contactedMap}
-          todayCount={todayCount}
+          contactedEmailSet={contactedEmailSet}
           generateEmailData={generateEmailData}
-          onLeadSent={(leadId) => toggleContacted(leadId, true)}
+          onSyncDaemonSentEmails={setDaemonSentEmails}
           onShowToast={showToast}
           config={autoSendConfig}
           onConfigChange={handleAutoSendConfigChange}
@@ -1411,7 +1435,7 @@ ${addressLine}
                   </tr>
                 ) : (
                   paginatedLeads.map((item) => {
-                    const isContacted = Boolean(contactedMap[item.id]);
+                    const isContacted = Boolean(contactedMap[item.id]) || contactedEmailSet.has(String(item.email || '').trim().toLowerCase());
                     const isStarred = starredSet.has(item.id);
                     const contactRecord = contactedMap[item.id];
                     const waveMeta = item.wave ? CREATOR_WAVE_META[item.wave] : null;
