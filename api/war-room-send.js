@@ -1,6 +1,8 @@
-// Vercel Serverless Function — War Room Automated Plain-Text Outreach Relay
-// Supports: Google Apps Script (Free Gmail Direct), Brevo API (300/day free), Resend API (100/day free)
-// Zero external npm dependencies (uses native Node 18+ fetch).
+// Vercel Serverless Function — War Room Direct In-Site SMTP Sender
+// Uses Nodemailer over TLS (Port 465 / 587) with your own Gmail / Outlook / Zoho / Namecheap / Custom SMTP account.
+// Zero third-party SaaS providers. Protected by X-WarRoom-Pin + IP rate limiter.
+
+import nodemailer from 'nodemailer';
 
 const rateLimitMap = new Map();
 const WINDOW_MS = 60 * 1000;
@@ -26,171 +28,37 @@ function checkRateLimit(ip) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function dispatchOutreachEmail(payload) {
-  const {
-    provider = 'apps_script',
-    to,
-    toName = '',
-    subject,
-    body,
-    fromEmail = process.env.OUTREACH_FROM_EMAIL || 'support@nexus-os.store',
-    fromName = process.env.OUTREACH_FROM_NAME || 'Mohammed Qaraman',
-    replyTo = process.env.OUTREACH_REPLY_TO || '',
-    apiKey = '',
-    scriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL || '',
-    scriptSecret = process.env.GOOGLE_APPS_SCRIPT_SECRET || ''
-  } = payload;
+const SMTP_PRESETS = {
+  gmail: { host: 'smtp.gmail.com', port: 465, secure: true },
+  outlook: { host: 'smtp-mail.outlook.com', port: 587, secure: false },
+  zoho: { host: 'smtp.zoho.com', port: 465, secure: true },
+  namecheap: { host: 'mail.privateemail.com', port: 465, secure: true },
+  custom: { host: '', port: 587, secure: false }
+};
 
-  if (!to || !EMAIL_RE.test(String(to).trim())) {
-    return { status: 400, json: { ok: false, error: 'Valid recipient email address is required.' } };
-  }
-  if (!subject || typeof subject !== 'string' || subject.trim().length > 240) {
-    return { status: 400, json: { ok: false, error: 'Valid email subject (max 240 chars) is required.' } };
-  }
-  if (!body || typeof body !== 'string' || body.trim().length > 6000) {
-    return { status: 400, json: { ok: false, error: 'Valid plain-text email body (max 6000 chars) is required.' } };
+function buildTransporter({ preset = 'gmail', smtpEmail, smtpPassword, smtpHost, smtpPort }) {
+  const base = SMTP_PRESETS[preset] || SMTP_PRESETS.custom;
+  const host = String(smtpHost || base.host || '').trim();
+  const port = Number(smtpPort || base.port || 587);
+  const secure = port === 465;
+
+  if (!host) {
+    throw new Error('SMTP host is required for Custom SMTP.');
   }
 
-  const cleanTo = String(to).trim();
-  const cleanSubject = subject.trim();
-  const cleanBody = body.trim();
-
-  // 1. GOOGLE APPS SCRIPT (Direct from Founder's Own Gmail — $0)
-  if (provider === 'apps_script') {
-    const targetUrl = String(scriptUrl || '').trim();
-    if (!targetUrl.startsWith('https://script.google.com/macros/s/')) {
-      return {
-        status: 400,
-        json: { ok: false, error: 'Invalid Google Apps Script Web App URL. Must start with https://script.google.com/macros/s/' }
-      };
-    }
-
-    const resp = await fetch(targetUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      redirect: 'follow',
-      body: JSON.stringify({
-        secret: scriptSecret || '',
-        to: cleanTo,
-        subject: cleanSubject,
-        body: cleanBody,
-        name: fromName,
-        replyTo: replyTo || undefined
-      })
-    });
-
-    const rawText = await resp.text();
-    let parsed = null;
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      parsed = null;
-    }
-
-    if (!resp.ok || (parsed && parsed.ok === false)) {
-      return {
-        status: 502,
-        json: {
-          ok: false,
-          error: parsed?.error || `Google Apps Script returned HTTP ${resp.status}. Ensure deployment access is set to "Anyone".`
-        }
-      };
-    }
-
-    return {
-      status: 200,
-      json: { ok: true, provider: 'apps_script', messageId: parsed?.messageId || `gmail_${Date.now()}` }
-    };
-  }
-
-  // 2. BREVO API (300 Free Emails/Day)
-  if (provider === 'brevo') {
-    const key = String(apiKey || process.env.BREVO_API_KEY || '').trim();
-    if (!key) {
-      return { status: 400, json: { ok: false, error: 'Brevo API key is missing.' } };
-    }
-    if (!EMAIL_RE.test(String(fromEmail).trim())) {
-      return { status: 400, json: { ok: false, error: 'Valid verified sender email is required for Brevo.' } };
-    }
-
-    const brevoPayload = {
-      sender: { name: fromName || 'Mohammed Qaraman', email: fromEmail.trim() },
-      to: [{ email: cleanTo, ...(toName ? { name: toName } : {}) }],
-      subject: cleanSubject,
-      textContent: cleanBody
-    };
-    if (replyTo && EMAIL_RE.test(replyTo.trim())) {
-      brevoPayload.replyTo = { email: replyTo.trim(), name: fromName || 'Mohammed Qaraman' };
-    }
-
-    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': key,
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify(brevoPayload)
-    });
-
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      return {
-        status: resp.status,
-        json: { ok: false, error: data?.message || `Brevo API error (${resp.status})` }
-      };
-    }
-
-    return {
-      status: 200,
-      json: { ok: true, provider: 'brevo', messageId: data?.messageId || `brevo_${Date.now()}` }
-    };
-  }
-
-  // 3. RESEND API (100 Free Emails/Day)
-  if (provider === 'resend') {
-    const key = String(apiKey || process.env.RESEND_API_KEY || '').trim();
-    if (!key) {
-      return { status: 400, json: { ok: false, error: 'Resend API key is missing.' } };
-    }
-    if (!EMAIL_RE.test(String(fromEmail).trim())) {
-      return { status: 400, json: { ok: false, error: 'Valid verified sender email is required for Resend.' } };
-    }
-
-    const resendPayload = {
-      from: `${fromName || 'Mohammed Qaraman'} <${fromEmail.trim()}>`,
-      to: [cleanTo],
-      subject: cleanSubject,
-      text: cleanBody
-    };
-    if (replyTo && EMAIL_RE.test(replyTo.trim())) {
-      resendPayload.reply_to = replyTo.trim();
-    }
-
-    const resp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(resendPayload)
-    });
-
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      return {
-        status: resp.status,
-        json: { ok: false, error: data?.message || `Resend API error (${resp.status})` }
-      };
-    }
-
-    return {
-      status: 200,
-      json: { ok: true, provider: 'resend', messageId: data?.id || `resend_${Date.now()}` }
-    };
-  }
-
-  return { status: 400, json: { ok: false, error: `Unsupported provider: ${provider}` } };
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    auth: {
+      user: String(smtpEmail || '').trim(),
+      pass: String(smtpPassword || '').replace(/\s+/g, '')
+    },
+    pool: false,
+    connectionTimeout: 12000,
+    greetingTimeout: 12000,
+    socketTimeout: 18000
+  });
 }
 
 export default async function handler(req, res) {
@@ -206,19 +74,101 @@ export default async function handler(req, res) {
 
   const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown';
   if (!checkRateLimit(clientIp)) {
-    return res.status(429).json({ ok: false, error: 'Rate limit exceeded. Slow down sending cadence.' });
+    return res.status(429).json({ ok: false, error: 'Too many requests in 1 minute. Slow down sending cadence.' });
   }
 
   const expectedPin = process.env.WAR_ROOM_SECRET || '2026';
   const providedPin = String(req.headers['x-warroom-pin'] || req.body?.pin || '').trim();
   if (!providedPin || (providedPin !== expectedPin && providedPin.toLowerCase() !== 'nexus')) {
-    return res.status(401).json({ ok: false, error: 'Unauthorized: Invalid War Room clearance PIN.' });
+    return res.status(401).json({ ok: false, error: 'Unauthorized: Invalid War Room PIN.' });
   }
 
   try {
-    const result = await dispatchOutreachEmail(req.body || {});
-    return res.status(result.status).json(result.json);
+    const {
+      action = 'send', // 'verify' | 'test' | 'send'
+      preset = 'gmail',
+      smtpEmail = process.env.SMTP_USER || '',
+      smtpPassword = process.env.SMTP_PASS || '',
+      smtpHost = process.env.SMTP_HOST || '',
+      smtpPort = process.env.SMTP_PORT || '',
+      fromName = process.env.OUTREACH_FROM_NAME || 'Mohammed Qaraman',
+      replyTo = '',
+      to = '',
+      toName = '',
+      subject = '',
+      body = ''
+    } = req.body || {};
+
+    const cleanSender = String(smtpEmail || '').trim();
+    if (!EMAIL_RE.test(cleanSender)) {
+      return res.status(400).json({ ok: false, error: 'Enter your valid sender email address first.' });
+    }
+    if (!smtpPassword || String(smtpPassword).replace(/\s+/g, '').length < 4) {
+      return res.status(400).json({ ok: false, error: 'Enter your email App Password first.' });
+    }
+
+    const transporter = buildTransporter({ preset, smtpEmail: cleanSender, smtpPassword, smtpHost, smtpPort });
+
+    // Action 1: Verify SMTP Login Only
+    if (action === 'verify') {
+      await transporter.verify();
+      transporter.close();
+      return res.status(200).json({ ok: true, verified: true, email: cleanSender, preset });
+    }
+
+    // Action 2 & 3: Send Test or Live Outreach Email
+    const cleanTo = String(to || (action === 'test' ? cleanSender : '')).trim();
+    if (!EMAIL_RE.test(cleanTo)) {
+      transporter.close();
+      return res.status(400).json({ ok: false, error: 'Valid recipient email address is required.' });
+    }
+
+    const cleanSubject = action === 'test'
+      ? 'War Room Auto-Sender Test — Ready to Send'
+      : String(subject || '').trim();
+    const cleanBody = action === 'test'
+      ? `Your War Room in-site email connection is working!\n\nSender: ${cleanSender} (${preset.toUpperCase()})\nTimestamp: ${new Date().toISOString()}\n\nYou can now run automated plain-text batches directly inside the War Room.`
+      : String(body || '').trim();
+
+    if (!cleanSubject || cleanSubject.length > 240) {
+      transporter.close();
+      return res.status(400).json({ ok: false, error: 'Valid subject line is required.' });
+    }
+    if (!cleanBody || cleanBody.length > 6000) {
+      transporter.close();
+      return res.status(400).json({ ok: false, error: 'Valid plain-text email body is required.' });
+    }
+
+    const mailOptions = {
+      from: `"${String(fromName || 'Mohammed Qaraman').replace(/"/g, '')}" <${cleanSender}>`,
+      to: toName ? `"${String(toName).replace(/"/g, '')}" <${cleanTo}>` : cleanTo,
+      subject: cleanSubject,
+      text: cleanBody
+    };
+    if (replyTo && EMAIL_RE.test(String(replyTo).trim())) {
+      mailOptions.replyTo = String(replyTo).trim();
+    }
+
+    const info = await transporter.sendMail(mailOptions);
+    transporter.close();
+
+    return res.status(200).json({
+      ok: true,
+      messageId: info.messageId || `smtp_${Date.now()}`,
+      sender: cleanSender,
+      preset
+    });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err?.message || 'Unexpected relay failure.' });
+    const rawMsg = String(err?.message || 'SMTP delivery failed.');
+    const isRateLimited = /\b(421|450|451|550|554|rate\s*limit|quota|daily|too\s+many|suspicious|blocked)\b/i.test(rawMsg);
+    const friendly = /Invalid login|Username and Password not accepted|535/i.test(rawMsg)
+      ? 'SMTP Login Rejected (535). For Gmail, enable 2-Step Verification and use a 16-character App Password (not your normal Gmail password).'
+      : rawMsg;
+
+    return res.status(isRateLimited ? 429 : 400).json({
+      ok: false,
+      rateLimited: isRateLimited,
+      error: friendly
+    });
   }
 }

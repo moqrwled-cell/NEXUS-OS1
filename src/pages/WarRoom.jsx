@@ -8,6 +8,8 @@ import {
 import WarRoomAutoSender, {
   AUTO_SEND_STORAGE_KEY,
   loadAutoSendConfig,
+  loadSentLedger,
+  saveSentLedger,
   isAutoSendConfigured,
   sendEmailViaRelay
 } from '../components/WarRoomAutoSender';
@@ -213,9 +215,9 @@ export default function WarRoom() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
 
-  // Contacted & Starred Local Storage Records (with cross-tab email-level deduplication)
+  // Contacted & Starred Local Storage Records (with permanent email & firm-domain deduplication)
   const [contactedMap, setContactedMap] = useState({});
-  const [daemonSentEmails, setDaemonSentEmails] = useState([]);
+  const [sentLedger, setSentLedger] = useState(() => loadSentLedger());
   const [starredSet, setStarredSet] = useState(new Set());
 
   // UI Toasts & Modal
@@ -615,10 +617,9 @@ ${addressLine}
     return { name: fullName, firstName, firmName, email, subject, body };
   };
 
-  // Normalized email set across BOTH localStorage records and Local PC permanent disk ledger
+  // Normalized email set across BOTH contactedMap and permanent sentLedger (prevents duplicates across all tabs)
   const contactedEmailSet = useMemo(() => {
-    const set = new Set();
-    daemonSentEmails.forEach((em) => set.add(String(em).trim().toLowerCase()));
+    const set = new Set(Object.keys(sentLedger.emails || {}));
     Object.values(contactedMap).forEach((rec) => {
       if (rec?.email) set.add(String(rec.email).trim().toLowerCase());
     });
@@ -629,36 +630,57 @@ ${addressLine}
       }
     }
     return set;
-  }, [contactedMap, daemonSentEmails, leadsData]);
+  }, [contactedMap, sentLedger, leadsData]);
 
-  // 1-Click Direct Auto-Send Action (via Local PC Daemon with Permanent Disk Deduplication)
+  // Permanently record a sent email + firm domain to prevent duplicate sending forever
+  const recordSentEmail = (leadId, rawEmail, subject = '') => {
+    const cleanEmail = String(rawEmail || '').trim().toLowerCase();
+    if (!cleanEmail) return;
+    const domain = cleanEmail.includes('@') ? cleanEmail.split('@')[1] : '';
+    setSentLedger((prev) => {
+      const next = {
+        emails: {
+          ...(prev.emails || {}),
+          [cleanEmail]: { sentAt: new Date().toISOString(), leadId, subject: String(subject).slice(0, 120) }
+        },
+        domains: {
+          ...(prev.domains || {}),
+          ...(domain ? { [domain]: cleanEmail } : {})
+        }
+      };
+      saveSentLedger(next);
+      return next;
+    });
+    toggleContacted(leadId, true);
+  };
+
+  // 1-Click Direct Auto-Send Action (via Built-In Site SMTP with Permanent Deduplication)
   const handleDirectAutoSend = async (lead, type, overrideAngle) => {
     const cleanEmail = String(lead.email || '').trim().toLowerCase();
-    if (contactedEmailSet.has(cleanEmail)) {
+    if (contactedEmailSet.has(cleanEmail) || sentLedger.emails?.[cleanEmail]) {
       showToast(`Duplicate blocked: ${cleanEmail} was already emailed previously.`);
       return;
     }
     if (!isAutoSendConfigured(autoSendConfig)) {
-      showToast('Start Local PC Mailer (local-mailer/Start_WarRoom_Local_Mailer.bat) first.');
+      showToast('Enter your Email & App Password in the Built-In Auto-Sender box above first.');
       return;
     }
     const activeAngle = overrideAngle || selectedAngle;
     const { name, email, subject, body } = generateEmailData(lead, type, activeAngle);
     setSendingLeadId(lead.id);
     const res = await sendEmailViaRelay(autoSendConfig, {
-      leadId: lead.id,
-      to: email,
+      action: 'send',
+      to: cleanEmail,
       toName: name,
       subject,
       body
     });
     setSendingLeadId(null);
     if (res.ok) {
-      toggleContacted(lead.id, true);
-      setDaemonSentEmails((prev) => (prev.includes(cleanEmail) ? prev : [...prev, cleanEmail]));
-      showToast(`Auto-sent to ${name} <${email}> via ${res.provider}!`);
+      recordSentEmail(lead.id, cleanEmail, subject);
+      showToast(`Sent to ${name} <${cleanEmail}> from ${res.sender}!`);
     } else {
-      showToast(`${res.duplicate ? 'Duplicate blocked' : 'Send failed'} (${email}): ${res.error}`);
+      showToast(`Send failed (${cleanEmail}): ${res.error}`);
     }
   };
 
@@ -1067,15 +1089,17 @@ ${addressLine}
           </div>
         </div>
 
-        {/* Local PC Auto-Sender Engine */}
+        {/* Built-In Auto-Sender (1 Email Account · Inside War Room) */}
         <WarRoomAutoSender
           filteredLeads={filteredLeads}
           activeTab={activeTab}
           selectedAngle={selectedAngle}
           contactedMap={contactedMap}
           contactedEmailSet={contactedEmailSet}
+          sentLedger={sentLedger}
+          todayCount={todayCount}
           generateEmailData={generateEmailData}
-          onSyncDaemonSentEmails={setDaemonSentEmails}
+          onRecordSentEmail={recordSentEmail}
           onShowToast={showToast}
           config={autoSendConfig}
           onConfigChange={handleAutoSendConfigChange}
